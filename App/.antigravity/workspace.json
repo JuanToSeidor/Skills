@@ -1,0 +1,13 @@
+{
+  "name": "Full Stack Workspace",
+  "roots": [
+    {
+      "path": "c:/Users/Seidor/Documents/skills/App",
+      "type": "frontend"
+    },
+    {
+      "path": "c:/Users/Seidor/Documents/skills/backend-app",
+      "type": "backend"
+    }
+  ]
+}

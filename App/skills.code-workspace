@@ -1,0 +1,15 @@
+{
+  "folders": [
+    {
+      "name": "Frontend (App)",
+      "path": "."
+    },
+    {
+      "name": "Backend (Strapi)",
+      "path": "../backend-app"
+    }
+  ],
+  "settings": {
+    "typescript.tsdk": "node_modules/typescript/lib"
+  }
+}

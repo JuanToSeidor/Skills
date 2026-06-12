@@ -1,0 +1,281 @@
+"use client";
+
+import React, { useEffect, useState, useMemo } from "react";
+import { Button, Chip } from "caralstable";
+import Coursecampus from "@/components/campus/course";
+import { useAuth } from "@/context/AuthContext";
+import { strapiApi } from "@/lib/api";
+
+interface Course {
+  id: string;
+  title: string;
+  description: string;
+  backgroundImage: string;
+  duration?: string;
+}
+
+export default function CursosPage() {
+  const { user, token } = useAuth();
+
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [progressData, setProgressData] = useState<{ completedLessons: number[]; studyTime: Record<string, number> } | null>(null);
+  const [lessonsMap, setLessonsMap] = useState<Record<string, number[]>>({});
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Sync progress and fetch lessons map from Strapi on mount/auth load
+  useEffect(() => {
+    if (!token || !user?.id) return;
+
+    const fetchData = async () => {
+      try {
+        setIsLoading(true);
+        const baseUrl = process.env.NEXT_PUBLIC_STRAPI_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:1337";
+        const uId = user.id;
+
+        // 1. Fetch and Sync progression
+        const progress = await strapiApi.getProgress(token);
+        const completedLessonsDb = progress.completedLessons || [];
+        const completedKey = `completed_lessons_${uId}`;
+        const savedCompletedStr = localStorage.getItem(completedKey);
+        let completedLocal: number[] = [];
+        if (savedCompletedStr) {
+          try { completedLocal = JSON.parse(savedCompletedStr); } catch (e) { }
+        }
+
+        const mergedCompleted = Array.from(new Set([...completedLessonsDb, ...completedLocal]));
+        localStorage.setItem(completedKey, JSON.stringify(mergedCompleted));
+
+        const studyTimeDb = progress.studyTime || {};
+        const studyTimeSyncKey = `study_time_sync_${uId}`;
+        const savedSyncStr = localStorage.getItem(studyTimeSyncKey);
+        let studyTimeLocal: Record<string, number> = {};
+        if (savedSyncStr) {
+          try { studyTimeLocal = JSON.parse(savedSyncStr); } catch (e) { }
+        }
+
+        const mergedStudyTime: Record<string, number> = { ...studyTimeDb };
+        Object.keys(studyTimeLocal).forEach((key) => {
+          mergedStudyTime[key] = Math.max(mergedStudyTime[key] || 0, studyTimeLocal[key]);
+        });
+        localStorage.setItem(studyTimeSyncKey, JSON.stringify(mergedStudyTime));
+
+        // Sync back if there are differences
+        const hasCompletedDiff = mergedCompleted.length !== completedLessonsDb.length;
+        const hasStudyTimeDiff = JSON.stringify(mergedStudyTime) !== JSON.stringify(studyTimeDb);
+        let finalProgress = { completedLessons: mergedCompleted, studyTime: mergedStudyTime };
+        if (hasCompletedDiff || hasStudyTimeDiff) {
+          const updated = await strapiApi.updateProgress(token, mergedCompleted, mergedStudyTime);
+          finalProgress = { completedLessons: updated.completedLessons, studyTime: updated.studyTime };
+        }
+        setProgressData(finalProgress);
+
+        // 2. Fetch all lessons map for progress calculations
+        const lessonsRes = await fetch(`${baseUrl}/api/lecciones?populate=cursos&pagination[limit]=1000`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store"
+        });
+        if (lessonsRes.ok) {
+          const json = await lessonsRes.json();
+          const map: Record<string, number[]> = {};
+
+          (json.data || []).forEach((lesson: any) => {
+            const courseDocId = lesson.cursos?.documentId;
+            if (courseDocId) {
+              if (!map[courseDocId]) {
+                map[courseDocId] = [];
+              }
+              map[courseDocId].push(lesson.id);
+            }
+          });
+          setLessonsMap(map);
+        }
+
+        // 3. Fetch courses assigned to the user
+        const coursesRes = await fetch(`${baseUrl}/api/cursos?populate=*&filters[user][id][$eq]=${user.id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store"
+        });
+        if (coursesRes.ok) {
+          const json = await coursesRes.json();
+          const mapped = (json.data || []).map((item: any) => {
+            const miniatura = item.Miniatura;
+            const imgUrl = Array.isArray(miniatura)
+              ? miniatura[0]?.url ?? ""
+              : miniatura?.url ?? "";
+            const fullImgUrl = imgUrl ? (imgUrl.startsWith("http") ? imgUrl : `${baseUrl}${imgUrl}`) : "";
+
+            const mapa = item.Mapa;
+            const mapaUrl = Array.isArray(mapa)
+              ? mapa[0]?.url ?? ""
+              : mapa?.url ?? "";
+            const fullMapaUrl = mapaUrl ? (mapaUrl.startsWith("http") ? mapaUrl : `${baseUrl}${mapaUrl}`) : "";
+
+            return {
+              id: item.documentId,
+              title: item.Titulo ?? "",
+              description: item.DescripcionCorta ?? "",
+              backgroundImage: fullImgUrl,
+              mapUrl: fullMapaUrl,
+              duration: item.duration,
+            };
+          });
+          setCourses(mapped);
+        }
+
+      } catch (e) {
+        console.error("Failed to load Cursos Page data", e);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [token, user?.id]);
+
+  const getCourseProgress = (courseDocId: string) => {
+    const courseLessonIds = lessonsMap[courseDocId] || [];
+    if (courseLessonIds.length === 0) return 0;
+
+    const completedInCourse = courseLessonIds.filter(id =>
+      progressData?.completedLessons?.includes(id)
+    );
+
+    return Math.round((completedInCourse.length / courseLessonIds.length) * 100);
+  };
+
+  const startedCourses = useMemo(() => {
+    return courses.filter(course => getCourseProgress(course.id) > 0);
+  }, [courses, progressData, lessonsMap]);
+
+  const availableCourses = useMemo(() => {
+    return courses.filter(course => getCourseProgress(course.id) === 0);
+  }, [courses, progressData, lessonsMap]);
+
+  return (
+    <div className="flex flex-col gap-8 w-full mx-auto pb-20">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex gap-2 items-center text-xl">
+          <span className="text-neutral-800 font-normal">Hola</span>
+          <span className="font-bold text-neutral-900">{user?.username || "Daniel"}</span>
+        </div>
+        <div className="flex gap-3">
+          <Button variant="ghost" iconName="search" isIconButton className="border-neutral-500 h-11 w-11 shadow-sm" />
+          <Button variant="ghost" iconName="bell" isIconButton className="border-neutral-500 h-11 w-11 shadow-sm" />
+          <Button variant="ghost" className="border-neutral-500 h-11 shadow-sm gap-2">
+            <span className="text-info-main font-bold">{user?.Exp ?? 0}</span>
+            <Chip hasBorder label="XP" justIcon iconName="bolt" variant="warning" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Hero News Release Banner */}
+      <div className="bg-gradient-to-r from-slate-50 to-blue-50/40 rounded-2xl overflow-hidden relative min-h-[244px] flex flex-col md:flex-row items-center justify-between p-6 md:p-8 border border-slate-100/80 shadow-sm">
+        <div className="w-full md:w-[60%] flex flex-col gap-2 z-10">
+          <span className="title-gradient font-bold text-sm uppercase tracking-wider">New release</span>
+          <h2 className="text-3xl font-extrabold text-slate-800 leading-tight">¡Daiana Basics</h2>
+          <p className="text-slate-600 text-sm leading-relaxed max-w-xl">
+            Más potente, más simple y lista para transformar tu forma de trabajar con IA.
+            <br />
+            asi es el nuevo curso de Daiana by SEIDOR, ya disponible AHORA
+          </p>
+          <div className="mt-4">
+            <Button variant="info" size="lg" className="rounded-lg font-semibold px-6 shadow-sm">Saber mas</Button>
+          </div>
+        </div>
+        <div className="w-full md:w-[35%] flex justify-end items-center mt-4 md:mt-0 z-10">
+          <img src="/img/robot_banner.png" alt="Robot Daiana" className="h-44 object-contain" />
+        </div>
+      </div>
+
+      {/* Started Courses Section */}
+      <div className="flex flex-col gap-6">
+        <h3 className="text-neutral-500 text-xl font-medium">Tus cursos</h3>
+
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="bg-white border border-slate-100 rounded-xl overflow-hidden h-[340px] flex flex-col animate-pulse">
+                <div className="h-[200px] bg-slate-200" />
+                <div className="flex-1 p-4 flex flex-col justify-between">
+                  <div className="flex flex-col gap-2">
+                    <div className="h-5 bg-slate-200 rounded w-2/3" />
+                    <div className="h-3.5 bg-slate-200 rounded w-full" />
+                    <div className="h-3.5 bg-slate-200 rounded w-4/5" />
+                  </div>
+                  <div className="h-3 bg-slate-200 rounded w-1/4" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : startedCourses.length === 0 ? (
+          <div className="bg-white border border-slate-200/60 rounded-2xl p-8 text-center max-w-lg shadow-sm flex flex-col items-center gap-4">
+            <div className="h-14 w-14 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+              </svg>
+            </div>
+            <div className="flex flex-col gap-1">
+              <h4 className="text-lg font-bold text-slate-800">No tienes cursos iniciados</h4>
+              <p className="text-sm text-slate-500 max-w-sm">
+                Aún no has comenzado ningún curso de tu lista. ¡Explora los cursos disponibles a continuación y empieza a aprender!
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
+            {startedCourses.map((course) => {
+              const progressVal = getCourseProgress(course.id);
+              return (
+                <Coursecampus key={course.id} course={course} progress={progressVal} />
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Available Courses Section */}
+      <div className="flex flex-col gap-6 mt-4">
+        <h3 className="text-neutral-500 text-xl font-medium">Cursos disponibles</h3>
+
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="bg-white border border-slate-100 rounded-xl overflow-hidden h-[340px] flex flex-col animate-pulse">
+                <div className="h-[200px] bg-slate-200" />
+                <div className="flex-1 p-4 flex flex-col justify-between">
+                  <div className="flex flex-col gap-2">
+                    <div className="h-5 bg-slate-200 rounded w-2/3" />
+                    <div className="h-3.5 bg-slate-200 rounded w-full" />
+                    <div className="h-3.5 bg-slate-200 rounded w-4/5" />
+                  </div>
+                  <div className="h-3 bg-slate-200 rounded w-1/4" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : availableCourses.length === 0 ? (
+          <div className="text-left py-6 text-slate-400 text-sm italic">
+            No tienes otros cursos disponibles en este momento.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
+            {availableCourses.map((course) => {
+              const progressVal = getCourseProgress(course.id);
+              return (
+                <Coursecampus key={course.id} course={course} progress={progressVal} />
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Footer Logo */}
+      <div className="w-full flex justify-center py-4 mt-8">
+        <div className="opacity-50 grayscale transition-all duration-300 hover:opacity-100 hover:grayscale-0">
+          <img src="/img/Logo.png" alt="Seidor Analytics" className="h-8 object-contain" />
+        </div>
+      </div>
+    </div>
+  );
+}
