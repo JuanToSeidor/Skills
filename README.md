@@ -1,0 +1,65 @@
+# Skills
+
+Monorepo of the Skills training platform (SEIDOR Analytics).
+
+| Folder | What | Stack |
+|---|---|---|
+| [App/](App/) | Campus and course admin (frontend) | Next.js 16, React 19, caralstable |
+| [backend-app/](backend-app/) | API, admin panel and MCP server | Strapi 5, SQLite |
+
+## Local development
+
+```bash
+# Backend: http://localhost:1337 (admin panel at /admin)
+cd backend-app && cp .env.example .env   # first time: fill in the secrets
+npm install && npm run develop
+
+# Frontend: http://localhost:3000
+cd App && npm install && npm run dev
+```
+
+The frontend finds the backend through `NEXT_PUBLIC_API_URL` in `App/.env.local` (default `http://localhost:1337`).
+
+## Deployment: GitHub Actions → Docker Hub → Portainer
+
+Every push to `main` that changes `App/` or `backend-app/` runs [.github/workflows/docker-images.yml](.github/workflows/docker-images.yml):
+
+1. Builds only the images whose folder changed and pushes them to Docker Hub:
+   `<DOCKERHUB_USERNAME>/skills-frontend` and `<DOCKERHUB_USERNAME>/skills-backend`, tagged `latest` and `sha-<commit>`.
+2. Calls the Portainer stack webhook, so Portainer pulls the new images and redeploys.
+
+It can also be run by hand from the **Actions** tab (*Run workflow*), which builds both images.
+
+### 1. GitHub (Settings → Secrets and variables → Actions)
+
+| Type | Name | Value |
+|---|---|---|
+| Variable | `DOCKERHUB_USERNAME` | Docker Hub user or organization that owns the images |
+| Secret | `DOCKERHUB_TOKEN` | Docker Hub access token with *Read & Write* |
+| Secret | `PORTAINER_WEBHOOK_URL` | Stack webhook from step 3 (optional: without it, redeploy by hand) |
+
+### 2. Docker Hub
+
+Create the token in *Account settings → Personal access tokens*. The repositories are created on the first push
+(make them private if the images must not be public, and give Portainer a registry login to pull them).
+
+### 3. Portainer
+
+1. **Stacks → Add stack → Repository**: this repository, branch `main`, compose path `docker-compose.yml`.
+2. **Environment variables** of the stack (see the header of [docker-compose.yml](docker-compose.yml)):
+   `DOCKERHUB_USERNAME`, `BACKEND_PUBLIC_URL` (backend URL as the browser sees it, e.g. `https://api.skills.example.com`)
+   and the Strapi secrets `APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `JWT_SECRET`, `ENCRYPTION_KEY`.
+   Keep the secrets stable: changing them logs everyone out and breaks stored tokens.
+3. **GitOps updates**: enable it, mechanism **Webhook**, and turn on **Re-pull image**. Copy the webhook URL into the
+   `PORTAINER_WEBHOOK_URL` secret on GitHub.
+4. If the images are private: **Registries → Add registry → Docker Hub** with a read token.
+
+The SQLite database and the uploaded media live in the `skills-db` and `skills-uploads` volumes, so they survive redeploys.
+Back them up before upgrades.
+
+### Backend URL at runtime
+
+The frontend image does not contain the backend URL: the container reads `SKILLS_BACKEND_URL` when it starts
+(set from `BACKEND_PUBLIC_URL` in the stack) and passes it to the browser
+([App/src/lib/backendUrl.ts](App/src/lib/backendUrl.ts), [App/src/components/RuntimeEnv.tsx](App/src/components/RuntimeEnv.tsx)).
+The same image works for any environment; changing the URL only needs a redeploy, not a rebuild.

@@ -1,17 +1,32 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from 'caralstable';
+import { getSubdomain, fetchWorkspaceBySlug, Workspace } from '@/lib/tenant';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const router = useRouter();
   const { login } = useAuth();
+
+  useEffect(() => {
+    const loadWorkspace = async () => {
+      const subdomain = getSubdomain();
+      if (subdomain) {
+        const ws = await fetchWorkspaceBySlug(subdomain);
+        if (ws) {
+          setWorkspace(ws);
+        }
+      }
+    };
+    loadWorkspace();
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,7 +50,9 @@ export default function LoginPage() {
       <div
         className='bg-cover bg-center w-1/2 h-full'
         style={{
-          backgroundImage: `url(/img/login-illustration.png)`
+          backgroundImage: workspace?.banner?.url 
+            ? `url(${workspace.banner.url})` 
+            : `url(/img/login-illustration.png)`
         }}
       >
 
@@ -44,10 +61,16 @@ export default function LoginPage() {
         <div className="w-full max-w-md space-y-12">
           {/* Logo */}
 
-          <img src="/img/Logo.png" className='mb-6' alt="Logo Skills" />
+          {workspace?.logo?.url ? (
+            <img src={workspace.logo.url} className='mb-6 max-h-16 object-contain' alt={workspace.nombre} />
+          ) : (
+            <img src="/img/Logo.png" className='mb-6' alt="Logo Skills" />
+          )}
 
           <div className="space-y-3 mb-6">
-            <h1 className="text-5xl font-extrabold text-[#242528] tracking-tight">Log in</h1>
+            <h1 className="text-5xl font-extrabold text-[#242528] tracking-tight">
+              {workspace ? `Log in to ${workspace.nombre}` : 'Log in'}
+            </h1>
             <p className="text-[#64748b] font-medium text-lg">
               To login you need an account <span className="text-info-main cursor-pointer hover:underline font-semibold transition-colors">Create one now</span>
             </p>
@@ -111,7 +134,11 @@ export default function LoginPage() {
             </p>
 
 
-            <img src="/img/logologin.png" alt="Seidor Analytics" />
+            {workspace?.logo?.url ? (
+              <img src={workspace.logo.url} className='max-h-8 object-contain' alt={workspace.nombre} />
+            ) : (
+              <img src="/img/logologin.png" alt="Seidor Analytics" />
+            )}
 
           </div>
         </div>

@@ -1,0 +1,21 @@
+{
+  "collectionName": "components_juegos_parejas",
+  "info": {
+    "displayName": "Pareja",
+    "icon": "bulletList"
+  },
+  "options": {},
+  "attributes": {
+    "concepto": {
+      "type": "string",
+      "required": true
+    },
+    "definicion": {
+      "type": "string",
+      "required": true
+    },
+    "icono": {
+      "type": "string"
+    }
+  }
+}

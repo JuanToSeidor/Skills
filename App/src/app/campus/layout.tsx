@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "../globals.css";
+import { RuntimeEnv } from "@/components/RuntimeEnv";
 import { AuthProvider } from "@/context/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
@@ -15,6 +16,9 @@ export default function CampusRootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <RuntimeEnv />
+      </head>
       <body className="bg-background">
         <AuthProvider>
           <ProtectedRoute>

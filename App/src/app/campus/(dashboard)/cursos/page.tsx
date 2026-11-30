@@ -1,10 +1,12 @@
 "use client";
 
+import { backendUrl } from "@/lib/backendUrl";
 import React, { useEffect, useState, useMemo } from "react";
 import { Button, Chip } from "caralstable";
 import Coursecampus from "@/components/campus/course";
 import { useAuth } from "@/context/AuthContext";
 import { strapiApi } from "@/lib/api";
+import { mergeProgress, readCompletedLessons, readStudyTime, writeCompletedLessons, writeStudyTime } from "@/lib/progress";
 
 interface Course {
   id: string;
@@ -15,11 +17,16 @@ interface Course {
 }
 
 export default function CursosPage() {
-  const { user, token } = useAuth();
+  const { user, token, reloadUser } = useAuth();
+  const baseBackendUrl = backendUrl();
 
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [progressData, setProgressData] = useState<{ completedLessons: number[]; studyTime: Record<string, number> } | null>(null);
-  const [lessonsMap, setLessonsMap] = useState<Record<string, number[]>>({});
+  interface CourseWithNumeric extends Course {
+    numericId: number;
+  }
+
+  const [courses, setCourses] = useState<CourseWithNumeric[]>([]);
+  const [progressData, setProgressData] = useState<{ completedLessons: string[]; studyTime: Record<string, number> } | null>(null);
+  const [lessonsMap, setLessonsMap] = useState<Record<string, string[]>>({});
   const [isLoading, setIsLoading] = useState(true);
 
   // Sync progress and fetch lessons map from Strapi on mount/auth load
@@ -29,35 +36,17 @@ export default function CursosPage() {
     const fetchData = async () => {
       try {
         setIsLoading(true);
-        const baseUrl = process.env.NEXT_PUBLIC_STRAPI_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:1337";
+        const baseUrl = backendUrl();
         const uId = user.id;
 
         // 1. Fetch and Sync progression
         const progress = await strapiApi.getProgress(token);
         const completedLessonsDb = progress.completedLessons || [];
-        const completedKey = `completed_lessons_${uId}`;
-        const savedCompletedStr = localStorage.getItem(completedKey);
-        let completedLocal: number[] = [];
-        if (savedCompletedStr) {
-          try { completedLocal = JSON.parse(savedCompletedStr); } catch (e) { }
-        }
-
-        const mergedCompleted = Array.from(new Set([...completedLessonsDb, ...completedLocal]));
-        localStorage.setItem(completedKey, JSON.stringify(mergedCompleted));
-
         const studyTimeDb = progress.studyTime || {};
-        const studyTimeSyncKey = `study_time_sync_${uId}`;
-        const savedSyncStr = localStorage.getItem(studyTimeSyncKey);
-        let studyTimeLocal: Record<string, number> = {};
-        if (savedSyncStr) {
-          try { studyTimeLocal = JSON.parse(savedSyncStr); } catch (e) { }
-        }
-
-        const mergedStudyTime: Record<string, number> = { ...studyTimeDb };
-        Object.keys(studyTimeLocal).forEach((key) => {
-          mergedStudyTime[key] = Math.max(mergedStudyTime[key] || 0, studyTimeLocal[key]);
-        });
-        localStorage.setItem(studyTimeSyncKey, JSON.stringify(mergedStudyTime));
+        const { completedLessons: mergedCompleted, studyTime: mergedStudyTime } = mergeProgress(
+          { completedLessons: completedLessonsDb, studyTime: studyTimeDb },
+          { completedLessons: readCompletedLessons(uId), studyTime: readStudyTime(uId) }
+        );
 
         // Sync back if there are differences
         const hasCompletedDiff = mergedCompleted.length !== completedLessonsDb.length;
@@ -67,6 +56,8 @@ export default function CursosPage() {
           const updated = await strapiApi.updateProgress(token, mergedCompleted, mergedStudyTime);
           finalProgress = { completedLessons: updated.completedLessons, studyTime: updated.studyTime };
         }
+        writeCompletedLessons(uId, finalProgress.completedLessons);
+        writeStudyTime(uId, finalProgress.studyTime);
         setProgressData(finalProgress);
 
         // 2. Fetch all lessons map for progress calculations
@@ -76,7 +67,7 @@ export default function CursosPage() {
         });
         if (lessonsRes.ok) {
           const json = await lessonsRes.json();
-          const map: Record<string, number[]> = {};
+          const map: Record<string, string[]> = {};
 
           (json.data || []).forEach((lesson: any) => {
             const courseDocId = lesson.cursos?.documentId;
@@ -84,14 +75,16 @@ export default function CursosPage() {
               if (!map[courseDocId]) {
                 map[courseDocId] = [];
               }
-              map[courseDocId].push(lesson.id);
+              map[courseDocId].push(lesson.documentId);
             }
           });
           setLessonsMap(map);
         }
 
-        // 3. Fetch courses assigned to the user
-        const coursesRes = await fetch(`${baseUrl}/api/cursos?populate=*&filters[user][id][$eq]=${user.id}`, {
+        // 3. Fetch courses. The backend scopes them to the user's workspace
+        //    (or to the user's own courses when they have no workspace).
+        const requestUrl = `${baseUrl}/api/cursos?populate=*`;
+        const coursesRes = await fetch(requestUrl, {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store"
         });
@@ -117,6 +110,7 @@ export default function CursosPage() {
               backgroundImage: fullImgUrl,
               mapUrl: fullMapaUrl,
               duration: item.duration,
+              numericId: item.id,
             };
           });
           setCourses(mapped);
@@ -144,12 +138,24 @@ export default function CursosPage() {
   };
 
   const startedCourses = useMemo(() => {
-    return courses.filter(course => getCourseProgress(course.id) > 0);
-  }, [courses, progressData, lessonsMap]);
+    const userCourseDocIds = user?.cursos?.map((c: any) => c.documentId || c.id) || [];
+    return courses.filter(course => userCourseDocIds.includes(course.id));
+  }, [courses, user?.cursos]);
 
   const availableCourses = useMemo(() => {
-    return courses.filter(course => getCourseProgress(course.id) === 0);
-  }, [courses, progressData, lessonsMap]);
+    const userCourseDocIds = user?.cursos?.map((c: any) => c.documentId || c.id) || [];
+    return courses.filter(course => !userCourseDocIds.includes(course.id));
+  }, [courses, user?.cursos]);
+
+  const handleStartCourse = async (courseId: number) => {
+    if (!token) return;
+    try {
+      await strapiApi.startCourse(token, courseId);
+      await reloadUser();
+    } catch (err) {
+      console.error("Failed to start course:", err);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-8 w-full mx-auto pb-20">
@@ -190,7 +196,7 @@ export default function CursosPage() {
 
       {/* Started Courses Section */}
       <div className="flex flex-col gap-6">
-        <h3 className="text-neutral-500 text-xl font-medium">Tus cursos</h3>
+        <h3 className="text-neutral-800 text-xl font-medium">Tus cursos</h3>
 
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
@@ -236,7 +242,7 @@ export default function CursosPage() {
 
       {/* Available Courses Section */}
       <div className="flex flex-col gap-6 mt-4">
-        <h3 className="text-neutral-500 text-xl font-medium">Cursos disponibles</h3>
+        <h3 className="text-neutral-800 text-xl font-medium">Cursos disponibles</h3>
 
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
@@ -263,7 +269,13 @@ export default function CursosPage() {
             {availableCourses.map((course) => {
               const progressVal = getCourseProgress(course.id);
               return (
-                <Coursecampus key={course.id} course={course} progress={progressVal} />
+                <Coursecampus 
+                  key={course.id} 
+                  course={course} 
+                  progress={progressVal} 
+                  isAvailable={true}
+                  onStartCourse={() => handleStartCourse(course.numericId)}
+                />
               );
             })}
           </div>
@@ -273,7 +285,15 @@ export default function CursosPage() {
       {/* Footer Logo */}
       <div className="w-full flex justify-center py-4 mt-8">
         <div className="opacity-50 grayscale transition-all duration-300 hover:opacity-100 hover:grayscale-0">
-          <img src="/img/Logo.png" alt="Seidor Analytics" className="h-8 object-contain" />
+          {user?.workspace?.logo?.url ? (
+            <img 
+              src={user.workspace.logo.url.startsWith("http") ? user.workspace.logo.url : `${baseBackendUrl}${user.workspace.logo.url}`} 
+              alt={user.workspace.nombre} 
+              className="h-8 object-contain" 
+            />
+          ) : (
+            <img src="/img/Logo.png" alt="Seidor Analytics" className="h-8 object-contain" />
+          )}
         </div>
       </div>
     </div>

@@ -3,6 +3,10 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-info-100: #EAF0FF;
+}
+
 
 
 html {
@@ -29,4 +33,93 @@ html.dark {
   font-style: normal;
   font-weight: 800;
   line-height: 107%; /* 64.2px */
+}
+
+/* Custom Print Styles for Certificates */
+@media print {
+  /* Enforce landscape page format and remove browser headers/footers */
+  @page {
+    size: landscape;
+    margin: 0;
+  }
+
+  /* Force background colors and background images to print */
+  html, body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    overflow: hidden !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Apply to ALL elements to preserve colors and background graphics */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  /* Hide print-hidden elements */
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Ensure main wrapper fills the whole page */
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  /* Certificate Outer Container */
+  .certificate-print-card {
+    display: flex !important;
+    flex-direction: row !important; /* Force side-by-side layout on print */
+    width: 100vw !important;
+    height: 100vh !important;
+    max-width: none !important;
+    max-height: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  /* Certificate Left Block (60%) */
+  .certificate-print-left {
+    width: 60% !important;
+    height: 100% !important;
+    min-height: 100% !important;
+    padding: 4rem 5rem !important; /* Proportional elegant margins */
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Certificate Right Block (40%) */
+  .certificate-print-right {
+    width: 40% !important;
+    height: 100% !important;
+    min-height: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+    box-sizing: border-box !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
 }

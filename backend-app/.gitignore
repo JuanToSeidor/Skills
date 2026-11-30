@@ -1,0 +1,30 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+.strapi/
+.cache/
+*.tsbuildinfo
+
+# Local data: SQLite database and uploaded media (mounted as volumes in Docker)
+.tmp/
+*.db
+public/uploads/*
+!public/uploads/.gitkeep
+
+# Environment (secrets). Use .env.example as the template.
+.env
+.env.*
+!.env.example
+
+# Local scratch and one-off scripts with credentials
+scratch/
+reset_password.js
+
+# Upgrade backups
+*.pre-upgrade-*.json
+
+# Logs and OS files
+npm-debug.log*
+*.log
+.DS_Store

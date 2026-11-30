@@ -1,0 +1,22 @@
+{
+  "collectionName": "components_juegos_fill_blanks",
+  "info": {
+    "displayName": "Productos en Frases",
+    "icon": "bulletList"
+  },
+  "options": {},
+  "attributes": {
+    "titulo": {
+      "type": "string",
+      "required": true
+    },
+    "subtitulo": {
+      "type": "string"
+    },
+    "preguntas": {
+      "type": "component",
+      "repeatable": true,
+      "component": "juegos.pregunta-frase"
+    }
+  }
+}

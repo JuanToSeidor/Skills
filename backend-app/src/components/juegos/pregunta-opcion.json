@@ -1,0 +1,19 @@
+{
+  "collectionName": "components_juegos_pregunta_opciones",
+  "info": {
+    "displayName": "Pregunta Opcion",
+    "icon": "question"
+  },
+  "options": {},
+  "attributes": {
+    "pregunta": {
+      "type": "string",
+      "required": true
+    },
+    "opciones": {
+      "type": "component",
+      "repeatable": true,
+      "component": "juegos.opcion"
+    }
+  }
+}

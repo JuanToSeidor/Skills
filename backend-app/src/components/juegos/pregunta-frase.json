@@ -1,0 +1,19 @@
+{
+  "collectionName": "components_juegos_pregunta_frases",
+  "info": {
+    "displayName": "Pregunta Frase",
+    "icon": "question"
+  },
+  "options": {},
+  "attributes": {
+    "frase": {
+      "type": "string",
+      "required": true
+    },
+    "opciones": {
+      "type": "component",
+      "repeatable": true,
+      "component": "juegos.opcion-frase"
+    }
+  }
+}

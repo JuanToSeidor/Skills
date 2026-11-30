@@ -1,0 +1,65 @@
+{
+  "kind": "collectionType",
+  "collectionName": "lecciones",
+  "info": {
+    "singularName": "leccion",
+    "pluralName": "lecciones",
+    "displayName": "Lecciones"
+  },
+  "options": {
+    "draftAndPublish": true
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "Order": {
+      "type": "integer"
+    },
+    "Titulo": {
+      "type": "string"
+    },
+    "Descripcion": {
+      "type": "text"
+    },
+    "Contenido": {
+      "type": "richtext"
+    },
+    "cursos": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::curso.curso"
+    },
+    "leccione": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::leccion.leccion"
+    },
+    "Video": {
+      "type": "media",
+      "multiple": true,
+      "allowedTypes": [
+        "images",
+        "files",
+        "videos",
+        "audios"
+      ]
+    },
+    "Juego": {
+      "type": "dynamiczone",
+      "components": [
+        "juegos.multiple-choice",
+        "juegos.matching",
+        "juegos.time-attack",
+        "juegos.fill-blanks",
+        "juegos.crestone-simulation"
+      ]
+    },
+    "Tipo": {
+      "type": "enumeration",
+      "enum": [
+        "juego",
+        "documentacion",
+        "sandbox"
+      ]
+    }
+  }
+}

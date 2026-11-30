@@ -5,24 +5,30 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "caralstable";
 import { useAuth } from "@/context/AuthContext";
+import { adminPagesFor } from "@/lib/roles";
 
 export default function Sidebar() {
   const pathname = usePathname();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [isCollapsed, setIsCollapsed] = React.useState(false);
 
   const generalItems = [
     { label: "Home", icon: "house", path: "/campus" },
     { label: "Cursos", icon: "book", path: "/campus/cursos" },
-    { label: "Guia recomendada", icon: "clock", path: "/campus/guia" },
+    { label: "Certificados", icon: "learn", path: "/campus/certificados" },
   ] as const;
 
   const supportItems = [
-    { label: "Foro", icon: "users", path: "/campus/foro" },
     { label: "Ayuda", icon: "circleInfo", path: "/campus/ayuda" },
   ] as const;
 
-  const userInitials = user?.username?.split(' ').map(n => n[0]).join('').toUpperCase() || "DI";
+  const adminItems = adminPagesFor(user);
+
+  const displayName = user?.nombre && user?.apellido
+    ? `${user.nombre} ${user.apellido}`
+    : user?.username || "Daniel Incapie";
+
+  const userInitials = displayName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || "DI";
 
   return (
     <div
@@ -61,6 +67,7 @@ export default function Sidebar() {
             <Link href={item.path} key={item.path} style={{ width: isCollapsed ? 'auto' : '100%', textDecoration: 'none' }}>
               <Button
                 variant={isActive ? "info" : "ghost"}
+                className={isActive ? "!bg-info-100 !text-info-main" : undefined}
                 iconName={item.icon}
                 size="sm"
                 isPill={true}
@@ -85,6 +92,7 @@ export default function Sidebar() {
             <Link href={item.path} key={item.path} style={{ width: isCollapsed ? 'auto' : '100%', textDecoration: 'none' }}>
               <Button
                 variant={isActive ? "info" : "ghost"}
+                className={isActive ? "!bg-info-100 !text-info-main" : undefined}
                 iconName={item.icon}
                 size="sm"
                 hasBorder={!isCollapsed}
@@ -99,6 +107,35 @@ export default function Sidebar() {
             </Link>
           );
         })}
+
+        {adminItems.length > 0 && (
+          <>
+            <div className="h-px bg-slate-200 my-4 w-full" />
+
+            {!isCollapsed && <p className="text-neutral-800 text-[14px] font-medium mt-2">Administrador</p>}
+            {adminItems.map((item) => {
+              const isActive = pathname.startsWith(item.path);
+              return (
+                <Link href={item.path} key={item.path} style={{ width: isCollapsed ? 'auto' : '100%', textDecoration: 'none' }}>
+                  <Button
+                    variant={isActive ? "info" : "ghost"}
+                    className={isActive ? "!bg-info-100 !text-info-main" : undefined}
+                    iconName={item.icon}
+                    size="sm"
+                    isPill={true}
+                    isIconButton={isCollapsed}
+                    style={{
+                      justifyContent: isCollapsed ? "center" : "flex-start",
+                      width: isCollapsed ? '48px' : '100%'
+                    }}
+                  >
+                    {!isCollapsed && item.label}
+                  </Button>
+                </Link>
+              );
+            })}
+          </>
+        )}
       </div>
 
       {/* User Block */}
@@ -106,24 +143,28 @@ export default function Sidebar() {
         bg-slate-200/50 p-2 rounded-xl w-full flex gap-3 transition-all
         ${isCollapsed ? "flex-col items-center" : "items-center"}
       `}>
-        <div className="user-avatar shrink-0" title={user?.username}>
+        <div className="user-avatar shrink-0" title={displayName}>
           {userInitials}
         </div>
 
         {!isCollapsed && (
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-slate-900 truncate text-sm">{user?.username || "Daniel incapie"}</p>
-            <p className="text-xs text-slate-500">Student</p>
+            <p className="font-semibold text-slate-900 truncate text-sm">{displayName}</p>
+            <p className="text-xs text-slate-500">
+              {adminItems.length > 0 && user?.role?.name ? user.role.name : "Student"}
+            </p>
           </div>
         )}
 
-        <Button
-          variant="ghost"
-          iconName="gear"
-          isIconButton
-          size="sm"
-          className="text-slate-400"
-        />
+        <Link href="/campus/perfil">
+          <Button
+            variant="ghost"
+            iconName="gear"
+            isIconButton
+            size="sm"
+            className="text-slate-400"
+          />
+        </Link>
       </div>
       <Button
         variant="ghost"
@@ -134,9 +175,7 @@ export default function Sidebar() {
           width: isCollapsed ? "48px" : "100%",
           justifyContent: isCollapsed ? "center" : "flex-start",
         }}
-        onClick={() => {
-          // TODO: implementar cierre de sesión con el contexto de auth
-        }}
+        onClick={logout}
       >
         {!isCollapsed && "Cerrar sesión"}
       </Button>

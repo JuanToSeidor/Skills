@@ -1,0 +1,29 @@
+{
+  "kind": "collectionType",
+  "collectionName": "helps",
+  "info": {
+    "singularName": "help",
+    "pluralName": "helps",
+    "displayName": "HELP"
+  },
+  "options": {
+    "draftAndPublish": true
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "Title": {
+      "type": "string"
+    },
+    "Content": {
+      "type": "richtext"
+    },
+    "Padre": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::help.help"
+    },
+    "Order": {
+      "type": "integer"
+    }
+  }
+}

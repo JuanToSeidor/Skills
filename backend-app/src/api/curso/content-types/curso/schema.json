@@ -1,0 +1,112 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cursos",
+  "info": {
+    "singularName": "curso",
+    "pluralName": "cursos",
+    "displayName": "Cursos"
+  },
+  "options": {
+    "draftAndPublish": true
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "Titulo": {
+      "type": "string"
+    },
+    "Miniatura": {
+      "type": "media",
+      "multiple": true,
+      "allowedTypes": [
+        "images",
+        "files",
+        "videos",
+        "audios"
+      ]
+    },
+    "Video": {
+      "type": "media",
+      "multiple": true,
+      "allowedTypes": [
+        "images",
+        "files",
+        "videos",
+        "audios"
+      ]
+    },
+    "DescripcionCorta": {
+      "type": "text"
+    },
+    "DescripcionLarga": {
+      "type": "text"
+    },
+    "Contenido": {
+      "type": "richtext"
+    },
+    "Public": {
+      "type": "boolean"
+    },
+    "cursos": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::curso.curso"
+    },
+    "users": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "plugin::users-permissions.user",
+      "mappedBy": "cursos"
+    },
+    "workspaces": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::workspace.workspace",
+      "mappedBy": "cursos"
+    },
+    "Mapa": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images",
+        "files",
+        "videos",
+        "audios"
+      ]
+    },
+    "certificados": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::certificado.certificado",
+      "mappedBy": "curso"
+    },
+    "Certificado": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images",
+        "files",
+        "videos",
+        "audios"
+      ]
+    },
+    "Nivel": {
+      "type": "enumeration",
+      "enum": [
+        "Inicial",
+        "Intermedio",
+        "Avanzado "
+      ]
+    },
+    "marca": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::marca.marca"
+    },
+    "CertificadoConfig": {
+      "type": "json"
+    },
+    "Reglas": {
+      "type": "json"
+    }
+  }
+}

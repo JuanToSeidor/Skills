@@ -1,0 +1,29 @@
+{
+  "collectionName": "components_juegos_crestone_requirements",
+  "info": {
+    "displayName": "Crestone Requirement",
+    "icon": "bulletList"
+  },
+  "options": {},
+  "attributes": {
+    "key": {
+      "type": "string",
+      "required": true
+    },
+    "label": {
+      "type": "string",
+      "required": true
+    },
+    "expected": {
+      "type": "string",
+      "required": true
+    },
+    "iconName": {
+      "type": "string"
+    },
+    "useBrand": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

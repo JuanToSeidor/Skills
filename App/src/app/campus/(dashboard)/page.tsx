@@ -1,5 +1,6 @@
 "use client";
 
+import { backendUrl } from "@/lib/backendUrl";
 import React from "react";
 import Image from "next/image";
 import { Button, Chip } from "caralstable";
@@ -9,9 +10,11 @@ import { CourseCard } from "@/components/CourseCard";
 import Coursecampus from "@/components/campus/course";
 import { useAuth } from "@/context/AuthContext";
 import { strapiApi } from "@/lib/api";
+import { mergeProgress, readCompletedLessons, readStudyTime, writeCompletedLessons, writeStudyTime } from "@/lib/progress";
 
 export default function CampusDashboard() {
   const { user, token } = useAuth();
+  const baseBackendUrl = backendUrl();
 
   interface StrapiCourse {
     id: number;
@@ -28,8 +31,8 @@ export default function CampusDashboard() {
   }
 
   const [courses, setCourses] = useState<Array<{ id: string; title: string; description: string; backgroundImage: string; duration?: string }>>([]);
-  const [progressData, setProgressData] = useState<{ completedLessons: number[]; studyTime: Record<string, number> } | null>(null);
-  const [lessonsMap, setLessonsMap] = useState<Record<string, number[]>>({});
+  const [progressData, setProgressData] = useState<{ completedLessons: string[]; studyTime: Record<string, number> } | null>(null);
+  const [lessonsMap, setLessonsMap] = useState<Record<string, string[]>>({});
 
   interface RankingUser {
     id: number;
@@ -96,32 +99,13 @@ export default function CampusDashboard() {
         const progress = await strapiApi.getProgress(token);
         const uId = user.id;
 
-        // Sync completed lessons
+        // Merge server progress with local entries not yet synced
         const completedLessonsDb = progress.completedLessons || [];
-        const completedKey = `completed_lessons_${uId}`;
-        const savedCompletedStr = localStorage.getItem(completedKey);
-        let completedLocal: number[] = [];
-        if (savedCompletedStr) {
-          try { completedLocal = JSON.parse(savedCompletedStr); } catch (e) { }
-        }
-
-        const mergedCompleted = Array.from(new Set([...completedLessonsDb, ...completedLocal]));
-        localStorage.setItem(completedKey, JSON.stringify(mergedCompleted));
-
-        // Sync study time
         const studyTimeDb = progress.studyTime || {};
-        const studyTimeSyncKey = `study_time_sync_${uId}`;
-        const savedSyncStr = localStorage.getItem(studyTimeSyncKey);
-        let studyTimeLocal: Record<string, number> = {};
-        if (savedSyncStr) {
-          try { studyTimeLocal = JSON.parse(savedSyncStr); } catch (e) { }
-        }
-
-        const mergedStudyTime: Record<string, number> = { ...studyTimeDb };
-        Object.keys(studyTimeLocal).forEach((key) => {
-          mergedStudyTime[key] = Math.max(mergedStudyTime[key] || 0, studyTimeLocal[key]);
-        });
-        localStorage.setItem(studyTimeSyncKey, JSON.stringify(mergedStudyTime));
+        const { completedLessons: mergedCompleted, studyTime: mergedStudyTime } = mergeProgress(
+          { completedLessons: completedLessonsDb, studyTime: studyTimeDb },
+          { completedLessons: readCompletedLessons(uId), studyTime: readStudyTime(uId) }
+        );
 
         // Update individual lesson/course keys in localStorage
         Object.entries(mergedStudyTime).forEach(([key, val]) => {
@@ -136,18 +120,15 @@ export default function CampusDashboard() {
 
         const hasCompletedDiff = mergedCompleted.length !== completedLessonsDb.length;
         const hasStudyTimeDiff = JSON.stringify(mergedStudyTime) !== JSON.stringify(studyTimeDb);
+        let finalProgress = { completedLessons: mergedCompleted, studyTime: mergedStudyTime };
         if (hasCompletedDiff || hasStudyTimeDiff) {
+          // The server validates the list; its answer is the source of truth
           const updated = await strapiApi.updateProgress(token, mergedCompleted, mergedStudyTime);
-          setProgressData({
-            completedLessons: updated.completedLessons,
-            studyTime: updated.studyTime
-          });
-        } else {
-          setProgressData({
-            completedLessons: mergedCompleted,
-            studyTime: mergedStudyTime
-          });
+          finalProgress = { completedLessons: updated.completedLessons, studyTime: updated.studyTime };
         }
+        writeCompletedLessons(uId, finalProgress.completedLessons);
+        writeStudyTime(uId, finalProgress.studyTime);
+        setProgressData(finalProgress);
       } catch (err) {
         console.error('Failed to sync progress on dashboard mount:', err);
       }
@@ -155,14 +136,14 @@ export default function CampusDashboard() {
 
     const fetchLessons = async () => {
       try {
-        const baseUrl = process.env.NEXT_PUBLIC_STRAPI_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:1337";
+        const baseUrl = backendUrl();
         const res = await fetch(`${baseUrl}/api/lecciones?populate=cursos&pagination[limit]=1000`, {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store"
         });
         if (!res.ok) return;
         const json = await res.json();
-        const map: Record<string, number[]> = {};
+        const map: Record<string, string[]> = {};
 
         (json.data || []).forEach((lesson: any) => {
           const courseDocId = lesson.cursos?.documentId;
@@ -170,7 +151,7 @@ export default function CampusDashboard() {
             if (!map[courseDocId]) {
               map[courseDocId] = [];
             }
-            map[courseDocId].push(lesson.id);
+            map[courseDocId].push(lesson.documentId);
           }
         });
 
@@ -208,7 +189,7 @@ export default function CampusDashboard() {
 
   const totalCompletedLessons = useMemo(() => {
     if (!progressData || !progressData.completedLessons) return 0;
-    return progressData.completedLessons.filter(id => id > 0).length;
+    return progressData.completedLessons.length;
   }, [progressData]);
 
   const getCourseProgress = (courseDocId: string) => {
@@ -228,9 +209,12 @@ export default function CampusDashboard() {
     }
     const fetchUserCourses = async () => {
       try {
-        const baseUrl = process.env.NEXT_PUBLIC_STRAPI_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:1337";
-        // Strapi v5: fetch all user's courses filtered by the 'user' relation
-        const requestUrl = `${baseUrl}/api/cursos?populate=*&filters[user][id][$eq]=${user.id}`;
+        const baseUrl = backendUrl();
+        // Strapi v5: fetch all user's started courses in their workspace
+        let requestUrl = `${baseUrl}/api/cursos?populate=*`;
+        if (user.workspace?.documentId) {
+          requestUrl += `&filters[workspaces][documentId][$eq]=${user.workspace.documentId}`;
+        }
         console.log('Fetching courses from URL:', requestUrl);
         const res = await fetch(requestUrl, {
           headers: {
@@ -244,30 +228,35 @@ export default function CampusDashboard() {
           return;
         }
         const json = await res.json();
-        // Strapi v5: fields are directly on item, no 'attributes' wrapper
-        const mapped = (json.data || []).map((item: any) => {
-          const miniatura = item.Miniatura;
-          // Miniatura can be an array (multiple) or a single object in v5
-          const imgUrl = Array.isArray(miniatura)
-            ? miniatura[0]?.url ?? ""
-            : miniatura?.url ?? "";
-          const fullImgUrl = imgUrl ? (imgUrl.startsWith("http") ? imgUrl : `${baseUrl}${imgUrl}`) : "";
 
-          const mapa = item.Mapa;
-          const mapaUrl = Array.isArray(mapa)
-            ? mapa[0]?.url ?? ""
-            : mapa?.url ?? "";
-          const fullMapaUrl = mapaUrl ? (mapaUrl.startsWith("http") ? mapaUrl : `${baseUrl}${mapaUrl}`) : "";
+        // Filter by user's started courses (populated in user.cursos)
+        const userCourseDocIds = user?.cursos?.map((c: any) => c.documentId || c.id) || [];
 
-          return {
-            id: item.documentId,
-            title: item.Titulo ?? "",
-            description: item.DescripcionCorta ?? "",
-            backgroundImage: fullImgUrl,
-            mapUrl: fullMapaUrl,
-            duration: item.duration,
-          };
-        });
+        const mapped = (json.data || [])
+          .filter((item: any) => userCourseDocIds.includes(item.documentId))
+          .map((item: any) => {
+            const miniatura = item.Miniatura;
+            // Miniatura can be an array (multiple) or a single object in v5
+            const imgUrl = Array.isArray(miniatura)
+              ? miniatura[0]?.url ?? ""
+              : miniatura?.url ?? "";
+            const fullImgUrl = imgUrl ? (imgUrl.startsWith("http") ? imgUrl : `${baseUrl}${imgUrl}`) : "";
+
+            const mapa = item.Mapa;
+            const mapaUrl = Array.isArray(mapa)
+              ? mapa[0]?.url ?? ""
+              : mapa?.url ?? "";
+            const fullMapaUrl = mapaUrl ? (mapaUrl.startsWith("http") ? mapaUrl : `${baseUrl}${mapaUrl}`) : "";
+
+            return {
+              id: item.documentId,
+              title: item.Titulo ?? "",
+              description: item.DescripcionCorta ?? "",
+              backgroundImage: fullImgUrl,
+              mapUrl: fullMapaUrl,
+              duration: item.duration,
+            };
+          });
         setCourses(mapped);
       } catch (e) {
         console.error("Failed to fetch user courses", e);
@@ -296,10 +285,10 @@ export default function CampusDashboard() {
       </div>
 
       {/* Main Layout Area: Grid structure with Banners/Stats and Leaderboard */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 w-full items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_350px] gap-6 w-full items-stretch">
 
-        {/* Banners & Stats Area (Col 1-3) */}
-        <div className="lg:col-span-3 flex flex-col gap-6 min-w-0">
+        {/* Left column: banner, stats and courses */}
+        <div className="flex flex-col gap-6 min-w-0">
 
           {/* Hero Banner */}
           <div className="bg-gradient-to-r from-slate-50 to-blue-50/40 rounded-2xl overflow-hidden relative min-h-[244px] flex flex-col md:flex-row items-center justify-between p-6 md:p-8 border border-slate-100/80 shadow-sm">
@@ -316,49 +305,42 @@ export default function CampusDashboard() {
               </div>
             </div>
             <div className="w-full md:w-[35%] flex justify-end items-center mt-4 md:mt-0 z-10">
-              <img src="/img/robot_banner.png" alt="Robot Daiana" className="h-44 object-contain" />
+              {user?.workspace?.banner?.url ? (
+                <img
+                  src={user.workspace.banner.url.startsWith("http") ? user.workspace.banner.url : `${baseBackendUrl}${user.workspace.banner.url}`}
+                  alt="Workspace Banner"
+                  className="h-44 object-contain"
+                />
+              ) : (
+                <img src="/img/robot_banner.png" alt="Robot Daiana" className="h-44 object-contain" />
+              )}
             </div>
           </div>
 
           {/* Stats Bar */}
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="flex-1">
-              <StatCard label="Tiempo total de estudio" value={totalStudyTimeText} icon="clock" variant="info" />
-            </div>
-            <div className="flex-1">
-              <StatCard label="Lecciones completadas" value={totalCompletedLessons.toString()} icon="book" variant="sakura" />
-            </div>
-            <div className="flex-1">
-              <StatCard label="Puntos de experiencia" value={`${user?.Exp ?? 0}`} icon="bolt" variant="warning" subvalue="(i)" />
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <StatCard label="Tiempo total de estudio" value={totalStudyTimeText} icon="clock" variant="info" />
+            <StatCard label="Lecciones completadas" value={totalCompletedLessons.toString()} icon="book" variant="sakura" />
+            <StatCard label="Puntos de experiencia" value={`${user?.Exp ?? 0}`} icon="bolt" variant="warning" subvalue="(i)" />
           </div>
 
-          {/* Vidas / Blacksmith Gallery Banner */}
-          <div className="bg-[#07153a] bg-gradient-to-r from-[#07153a] to-[#0a1e4f] rounded-2xl overflow-hidden relative min-h-[244px] flex flex-col md:flex-row items-center justify-between p-6 md:p-8 border border-[#0d245c] shadow-lg">
-            <div className="w-full md:w-[35%] flex justify-start items-center mb-4 md:mb-0 z-10">
-              <img src="/img/vidas_banner.png" alt="Vidas" className="h-44 object-contain" />
-            </div>
-            <div className="w-full md:w-[60%] flex flex-col gap-2 z-10 text-white">
-              <h2 className="text-2xl font-bold">¿Te quedaste sin vidas?</h2>
-              <p className="text-slate-300 text-sm leading-relaxed max-w-xl">
-                cambia tus puntos de experiencia por nuevos corazones para seguir avanzando con tus lecciones.
-              </p>
-              <div className="mt-4 flex items-center justify-between w-full">
-                <Button variant="info" size="lg" className="rounded-lg font-semibold px-6 shadow-sm">Saber mas</Button>
+          {/* Courses Section */}
+          <div className="flex flex-col gap-6 mt-2">
+            <h3 className="text-neutral-800 text-xl font-medium">Tus cursos</h3>
 
-                {/* Pagination dots */}
-                <div className="flex gap-1.5 items-center mr-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-white/40" />
-                  <span className="w-2 h-2 rounded-full bg-blue-500" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-white/40" />
-                </div>
-              </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
+              {courses.map((course) => {
+                const progressVal = getCourseProgress(course.id);
+                return (
+                  <Coursecampus key={course.id} course={course} progress={progressVal} />
+                );
+              })}
             </div>
           </div>
 
         </div>
 
-        {/* Sidebar: Ranking Widget (Col 4) */}
+        {/* Right column: Ranking Widget */}
         <div className="lg:col-span-1 w-full flex flex-col gap-6">
           <div className="bg-container rounded-2xl p-4 flex flex-col gap-4 shadow-md border border-slate-100 relative overflow-hidden h-full">
 
@@ -424,7 +406,7 @@ export default function CampusDashboard() {
                 No hay registros de experiencia todavía.
               </div>
             ) : (
-              <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto pr-1 select-none h-full">
+              <div className="flex flex-col gap-2 flex-1 min-h-0 overflow-y-auto pr-1 select-none">
                 {topTen.map((player, index) => {
                   const rank = index + 1;
                   const isSelf = player.id === user?.id;
@@ -527,24 +509,18 @@ export default function CampusDashboard() {
 
       </div>
 
-      {/* Courses Section */}
-      <div className="flex flex-col gap-6 mt-4">
-        <h3 className="text-neutral-500 text-xl font-medium">Tus cursos</h3>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
-          {courses.map((course) => {
-            const progressVal = getCourseProgress(course.id);
-            return (
-              <Coursecampus key={course.id} course={course} progress={progressVal} />
-            );
-          })}
-        </div>
-      </div>
-
       {/* Logo / Sidebar Footer */}
       <div className="w-full flex justify-center py-4">
         <div className="opacity-50 grayscale transition-all duration-300 hover:opacity-100 hover:grayscale-0">
-          <img src="/img/Logo.png" alt="Seidor Analytics" className="h-8 object-contain" />
+          {user?.workspace?.logo?.url ? (
+            <img
+              src={user.workspace.logo.url.startsWith("http") ? user.workspace.logo.url : `${baseBackendUrl}${user.workspace.logo.url}`}
+              alt={user.workspace.nombre}
+              className="h-8 object-contain"
+            />
+          ) : (
+            <img src="/img/Logo.png" alt="Seidor Analytics" className="h-8 object-contain" />
+          )}
         </div>
       </div>
 

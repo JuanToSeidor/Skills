@@ -1,17 +1,8 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { strapiApi } from '@/lib/api';
-
-interface User {
-  id: number;
-  username: string;
-  email: string;
-  provider?: string;
-  confirmed?: boolean;
-  blocked?: boolean;
-  Exp?: number;
-}
+import { strapiApi, User } from '@/lib/api';
+import { getSubdomain } from '@/lib/tenant';
 
 interface AuthContextType {
   isLoggedIn: boolean;
@@ -19,7 +10,8 @@ interface AuthContextType {
   token: string | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
-  updateExp: (amount: number) => Promise<void>;
+  syncExp: (exp: number) => void;
+  reloadUser: () => Promise<void>;
   isLoading: boolean;
   error: string | null;
 }
@@ -45,9 +37,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(JSON.parse(savedUser));
           setIsLoggedIn(true);
           
-          // Verify token is still valid
+          // Verify token is still valid and load fresh user profile
           try {
-            await strapiApi.getCurrentUser(savedToken);
+            const freshUser = await strapiApi.getCurrentUser(savedToken);
+            setUser(freshUser);
+            localStorage.setItem('strapiUser', JSON.stringify(freshUser));
           } catch (err) {
             // Token is invalid, clear it
             localStorage.removeItem('strapiToken');
@@ -73,13 +67,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const response = await strapiApi.login(email, password);
       
+      // Fetch the full user profile (with populated workspace details)
+      const userProfile = await strapiApi.getCurrentUser(response.jwt);
+      
+      // Check subdomain restriction
+      const currentSubdomain = getSubdomain();
+      if (currentSubdomain) {
+        const userWorkspaceSlug = userProfile.workspace?.slug;
+        if (userWorkspaceSlug !== currentSubdomain) {
+          throw new Error(`Este usuario no pertenece al workspace de '${currentSubdomain}'`);
+        }
+      }
+
       setToken(response.jwt);
-      setUser(response.user);
+      setUser(userProfile);
       setIsLoggedIn(true);
       
       // Save to localStorage
       localStorage.setItem('strapiToken', response.jwt);
-      localStorage.setItem('strapiUser', JSON.stringify(response.user));
+      localStorage.setItem('strapiUser', JSON.stringify(userProfile));
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Login failed';
       setError(errorMessage);
@@ -99,27 +105,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.location.href = '/';
   };
 
-  const updateExp = async (amount: number) => {
-    if (!token || !user) return;
-    try {
-      const result = await strapiApi.addExp(token, amount);
-      if (result.success) {
-        const updatedUser = { ...user, Exp: result.exp };
-        setUser(updatedUser);
-        localStorage.setItem('strapiUser', JSON.stringify(updatedUser));
-      }
-    } catch (err) {
-      console.error('Failed to update experience points in backend:', err);
-      // Fallback: update user exp in local state/storage if backend fails
-      const currentExp = user.Exp || 0;
-      const updatedUser = { ...user, Exp: currentExp + amount };
-      setUser(updatedUser);
+  // XP is computed by the server; this only mirrors the value it returned.
+  const syncExp = (exp: number) => {
+    setUser((prev) => {
+      if (!prev || prev.Exp === exp) return prev;
+      const updatedUser = { ...prev, Exp: exp };
       localStorage.setItem('strapiUser', JSON.stringify(updatedUser));
+      return updatedUser;
+    });
+  };
+
+  const reloadUser = async () => {
+    if (!token) return;
+    try {
+      const freshUser = await strapiApi.getCurrentUser(token);
+      setUser(freshUser);
+      localStorage.setItem('strapiUser', JSON.stringify(freshUser));
+    } catch (err) {
+      console.error('Failed to reload user profile:', err);
     }
   };
 
   return (
-    <AuthContext.Provider value={{ isLoggedIn, user, token, login, logout, updateExp, isLoading, error }}>
+    <AuthContext.Provider value={{ isLoggedIn, user, token, login, logout, syncExp, reloadUser, isLoading, error }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "../globals.css";
+import { RuntimeEnv } from "@/components/RuntimeEnv";
 
 export const metadata: Metadata = {
   title: "Skills | SEIDOR Training Portal",
@@ -16,6 +17,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <RuntimeEnv />
+      </head>
       <body className="relative">
         <AuthProvider>
           <MainNavbar />

@@ -22,6 +22,7 @@ module.exports = {
           body: "var(--color-neutral-body)",
         },
         info: {
+          100: "var(--color-info-100)",
           main: "var(--color-info-main)",
           hard: "var(--color-info-hard)",
           light: "var(--color-info-light)",

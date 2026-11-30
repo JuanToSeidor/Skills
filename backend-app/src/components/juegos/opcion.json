@@ -1,0 +1,21 @@
+{
+  "collectionName": "components_juegos_opciones",
+  "info": {
+    "displayName": "Opcion",
+    "icon": "bulletList"
+  },
+  "options": {},
+  "attributes": {
+    "texto": {
+      "type": "string",
+      "required": true
+    },
+    "esCorrecta": {
+      "type": "boolean",
+      "default": false
+    },
+    "icono": {
+      "type": "string"
+    }
+  }
+}

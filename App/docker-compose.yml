@@ -1,0 +1,46 @@
+# Levanta backend (Strapi) + frontend (Next.js).
+# Uso (desde esta carpeta):  docker compose up -d --build
+#
+# Variables opcionales (en un archivo .env junto a este compose o en el shell):
+#   BACKEND_PUBLIC_URL   URL pública del backend tal como la ve el NAVEGADOR
+#                        (por defecto http://localhost:1337). Se lee al arrancar el
+#                        contenedor: no hace falta reconstruir para cambiarla.
+#   BACKEND_PORT / FRONTEND_PORT  puertos del host (1337 / 3000 por defecto)
+#
+# Este compose construye las imágenes en local. En producción (Portainer) se usa el
+# docker-compose.yml de la raíz del monorepo, con las imágenes de Docker Hub.
+
+services:
+  backend:
+    build: ../backend-app
+    image: seidor-skills-backend
+    env_file: ../backend-app/.env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 1337
+    ports:
+      - "${BACKEND_PORT:-1337}:1337"
+    volumes:
+      # Base de datos SQLite y archivos subidos: se reutilizan los existentes.
+      - ../backend-app/.tmp:/opt/app/.tmp
+      - ../backend-app/public/uploads:/opt/app/public/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:1337/_health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  frontend:
+    build: .
+    image: seidor-skills-frontend
+    environment:
+      SKILLS_BACKEND_URL: ${BACKEND_PUBLIC_URL:-http://localhost:1337}
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped

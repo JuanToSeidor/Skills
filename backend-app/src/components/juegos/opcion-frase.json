@@ -1,0 +1,19 @@
+{
+  "collectionName": "components_juegos_opciones_frases",
+  "info": {
+    "displayName": "Opcion Frase",
+    "icon": "bulletList"
+  },
+  "options": {},
+  "attributes": {
+    "texto": {
+      "type": "string",
+      "required": true
+    },
+    "encaje": {
+      "type": "integer",
+      "required": true,
+      "default": 0
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "collectionName": "components_juegos_multiple_choices",
+  "info": {
+    "displayName": "Multiple Choice",
+    "icon": "bulletList"
+  },
+  "options": {},
+  "attributes": {
+    "titulo": {
+      "type": "string",
+      "required": true
+    },
+    "subtitulo": {
+      "type": "string"
+    },
+    "preguntas": {
+      "type": "component",
+      "repeatable": true,
+      "component": "juegos.pregunta-opcion"
+    }
+  }
+}

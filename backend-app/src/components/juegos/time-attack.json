@@ -1,0 +1,26 @@
+{
+  "collectionName": "components_juegos_time_attacks",
+  "info": {
+    "displayName": "Time Attack",
+    "icon": "clock"
+  },
+  "options": {},
+  "attributes": {
+    "titulo": {
+      "type": "string",
+      "required": true
+    },
+    "subtitulo": {
+      "type": "string"
+    },
+    "tiempoSegundos": {
+      "type": "integer",
+      "default": 60
+    },
+    "preguntas": {
+      "type": "component",
+      "repeatable": true,
+      "component": "juegos.pregunta-opcion"
+    }
+  }
+}

@@ -22,7 +22,7 @@ export interface Lesson {
 
 export interface JourneyProps {
   lessons: Lesson[];
-  completedLessons: number[];
+  completedLessons: string[]; // lesson documentIds
   onSelectLesson: (lesson: Lesson) => void;
   mapUrl?: string;
   courseTitle: string;
@@ -117,10 +117,9 @@ export default function Journey({
   const pathLessons = lessons.filter((l) => l.id !== -1);
 
   // Identify the current active step (first unlocked lesson that is not completed)
-  const currentActiveLesson = pathLessons.find((l) => {
-    const isLocked =
-      l.parentId !== undefined && !completedLessons.includes(l.parentId);
-    const isCompleted = completedLessons.includes(l.id);
+  const currentActiveLesson = pathLessons.find((l, idx) => {
+    const isLocked = idx > 0 && !completedLessons.includes(pathLessons[idx - 1].documentId);
+    const isCompleted = completedLessons.includes(l.documentId);
     return !isLocked && !isCompleted;
   }) || pathLessons[0];
 
@@ -287,11 +286,8 @@ export default function Journey({
           const angle = (idx * Math.PI) / 4;
           const xOffset = Math.sin(angle) * xOffsetMax;
 
-          const isCompleted = completedLessons.includes(node.id);
-          const isLocked =
-            node.id !== -1 &&
-            node.parentId !== undefined &&
-            !completedLessons.includes(node.parentId);
+          const isCompleted = completedLessons.includes(node.documentId);
+          const isLocked = idx > 0 && !completedLessons.includes(pathLessons[idx - 1].documentId);
           const isActive = node.id === currentActiveLesson?.id;
           const isParent = node.isParent;
 
@@ -301,6 +297,8 @@ export default function Journey({
             activityType = "Actividad Interactiva";
           } else if (node.Video) {
             activityType = "Video Tutorial";
+          } else if (node.id === -2) {
+            activityType = "Certificado";
           }
 
           // Custom badge configurations for node indicators
@@ -419,6 +417,16 @@ export default function Journey({
                           >
                             <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
                           </svg>
+                        ) : node.id === -2 ? (
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                            className={compact ? "w-4.5 h-4.5" : "w-5.5 h-5.5"}
+                          >
+                            <path fillRule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Zm13.36-1.814a.75.75 0 1 0-1.22-.872l-3.236 4.53L9.53 11.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.14-.094l4.5-6.25Z" clipRule="evenodd" />
+                            <path d="M12 1.5a.75.75 0 0 1 .75.75V4.5a.75.75 0 0 1-1.5 0V2.25A.75.75 0 0 1 12 1.5ZM5.25 4.5A.75.75 0 0 1 4.5 5.25v2.25a.75.75 0 0 1-1.5 0V5.25A2.25 2.25 0 0 1 5.25 3h2.25a.75.75 0 0 1 0 1.5H5.25ZM19.5 4.5a.75.75 0 0 1-.75-.75h-2.25a.75.75 0 0 1 0-1.5h2.25A2.25 2.25 0 0 1 21 5.25v2.25a.75.75 0 0 1-1.5 0V5.25ZM3 19.5a.75.75 0 0 1 .75.75h2.25a.75.75 0 0 1 0 1.5H5.25A2.25 2.25 0 0 1 3 19.5v-2.25a.75.75 0 0 1 1.5 0v2.25ZM20.25 19.5a.75.75 0 0 1-.75.75h-2.25a.75.75 0 0 1 0 1.5h2.25a2.25 2.25 0 0 0 2.25-2.25v-2.25a.75.75 0 0 0-1.5 0v2.25Z" />
+                          </svg>
                         ) : (
                           idx + 1
                         )}
@@ -514,7 +522,13 @@ export default function Journey({
                       {isCompleted ? "Repasar" : "Iniciar Lección"}
                     </Button>
                   ) : (
-                    <div className="text-[11px] font-semibold text-slate-400 bg-slate-50 border border-slate-150 p-2.5 rounded-xl flex items-center justify-center gap-1.5">
+                    <div 
+                      className={`text-[11px] font-semibold text-slate-400 bg-slate-50 border border-slate-150 p-2.5 rounded-xl flex items-center justify-center gap-1.5 ${node.id === -2 ? 'cursor-not-allowed hover:bg-slate-100 transition-colors' : ''}`}
+                      onClick={node.id === -2 ? () => {
+                        setActiveTooltipId(null);
+                        onSelectLesson(node);
+                      } : undefined}
+                    >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
                         fill="none"

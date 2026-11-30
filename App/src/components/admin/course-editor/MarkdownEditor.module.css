@@ -1,0 +1,102 @@
+.root {
+  width: 100%;
+}
+
+.content {
+  outline: none;
+  min-height: 240px;
+  color: var(--color-neutral-900);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.content > * + * {
+  margin-top: 10px;
+}
+
+.content :global(h1) {
+  font-size: 30px;
+  line-height: 35px;
+  font-weight: 600;
+  letter-spacing: -0.225px;
+  margin-top: 24px;
+}
+
+.content :global(h2) {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  margin-top: 20px;
+}
+
+.content :global(h3) {
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 600;
+  margin-top: 16px;
+}
+
+.content :global(ul) {
+  list-style: disc;
+  padding-left: 1.5rem;
+}
+
+.content :global(ol) {
+  list-style: decimal;
+  padding-left: 1.5rem;
+}
+
+.content :global(blockquote) {
+  border-left: 3px solid var(--color-info-main);
+  padding-left: 12px;
+  color: var(--color-neutral-800);
+}
+
+.content :global(pre) {
+  background: var(--color-neutral-500);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+  overflow-x: auto;
+}
+
+.content :global(code) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+}
+
+.content :global(:not(pre) > code) {
+  background: var(--color-neutral-500);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.content :global(hr) {
+  border: none;
+  border-top: 1px solid var(--color-neutral-800);
+  margin: 20px 0;
+}
+
+.content :global(img) {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+.content :global(img.ProseMirror-selectednode) {
+  outline: 2px solid var(--color-info-main);
+}
+
+.content :global(a) {
+  color: var(--color-info-main);
+  text-decoration: underline;
+}
+
+/* Placeholder on the empty line where the cursor is (Notion style). */
+.content :global(.is-empty)::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--color-neutral-800);
+}

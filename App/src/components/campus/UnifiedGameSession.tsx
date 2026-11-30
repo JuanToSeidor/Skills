@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { Button } from "caralstable";
+import { CaralIcon } from "iconcaral2";
 import GameSuccessScreen from "./GameSuccessScreen";
+import CrestoneSimulationGame from "@/components/crestone-sim/CrestoneSimulationGame";
 
 interface Option {
   texto: string;
@@ -40,10 +42,12 @@ interface UnifiedGameSessionProps {
   onComplete: () => void;
   onClose?: () => void;
   onDeductHeart?: () => void;
+  /** Course rule: after a wrong answer, show the right one before moving on. */
+  revealCorrectAnswer?: boolean;
 }
 
 interface Step {
-  type: "multiple-choice" | "fill-blanks" | "matching";
+  type: "multiple-choice" | "fill-blanks" | "matching" | "crestone-simulation";
   id: string;
   data: any;
   titulo: string;
@@ -95,57 +99,40 @@ const parseSentence = (frase: string): SentencePart[] => {
 // Option Icons renderer for MC and Matching
 const renderIcon = (iconName?: string) => {
   const name = iconName ? iconName.toLowerCase().trim() : "";
+  let mappedIconName: any = "cube"; // default
+
   switch (name) {
     case "workflow":
     case "workflows":
-      return (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M18 18.75a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5ZM18 9.75a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5ZM6 14.25a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5ZM6 12h8.25c.62 0 1.125.505 1.125 1.125v3.375M14.25 12V8.625c0-.62.505-1.125 1.125-1.125H15.75" />
-        </svg>
-      );
+      mappedIconName = "mapBranch";
+      break;
     case "job":
     case "jobs":
-      return (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M18 18.75a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5ZM6 9.75a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5ZM18 9.75a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5ZM6 18.75a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5ZM12 12V9.75m0 0a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5ZM12 9.75h3.75M12 9.75H8.25" />
-        </svg>
-      );
+      mappedIconName = "job";
+      break;
     case "node":
     case "nodos":
     case "nodo":
-      return (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
-        </svg>
-      );
+      mappedIconName = "cube";
+      break;
     case "connection":
     case "connections":
     case "conexion":
     case "conexiones":
-      return (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.109A4.125 4.125 0 1 1 11.002 15c1.03 0 1.967.377 2.684 1M18 9.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM6 9.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-        </svg>
-      );
+      mappedIconName = "network";
+      break;
     case "x":
-      return (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      );
+      mappedIconName = "x";
+      break;
     case "check":
-      return (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-        </svg>
-      );
+      mappedIconName = "check";
+      break;
     default:
-      return (
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 21l8.982-8.997M17 3.5a2.5 2.5 0 1 1 3.5 3.5L8.25 19.75 3 21l1.25-5.25L17 3.5Z" />
-        </svg>
-      );
+      mappedIconName = "cube";
+      break;
   }
+
+  return <CaralIcon name={mappedIconName} size={20} color="currentColor" />;
 };
 
 export default function UnifiedGameSession({
@@ -155,6 +142,7 @@ export default function UnifiedGameSession({
   onComplete,
   onClose,
   onDeductHeart,
+  revealCorrectAnswer = false,
 }: UnifiedGameSessionProps) {
   // Session steps list and progress
   const [steps, setSteps] = useState<Step[]>([]);
@@ -200,6 +188,8 @@ export default function UnifiedGameSession({
   const [matWrongDefinitionId, setMatWrongDefinitionId] = useState<number | null>(null);
   const [matSuccessConceptId, setMatSuccessConceptId] = useState<number | null>(null);
   const [matSuccessDefinitionId, setMatSuccessDefinitionId] = useState<number | null>(null);
+  // Right partners of a wrong match, highlighted when the course reveals answers.
+  const [matHintIds, setMatHintIds] = useState<Set<number>>(new Set());
 
   // Create a stable key from games to avoid unnecessary resets on reference changes
   const juegosKey = JSON.stringify(juegos?.map(j => ({ id: j.id, comp: j.__component })) || []);
@@ -234,6 +224,14 @@ export default function UnifiedGameSession({
         newSteps.push({
           type: "matching",
           id: `match-${gameIdx}-${game.id || Math.random()}`,
+          data: game,
+          titulo: game.titulo,
+          subtitulo: game.subtitulo,
+        });
+      } else if (game.__component === "juegos.crestone-simulation") {
+        newSteps.push({
+          type: "crestone-simulation",
+          id: `crest-${gameIdx}-${game.id || Math.random()}`,
           data: game,
           titulo: game.titulo,
           subtitulo: game.subtitulo,
@@ -366,9 +364,7 @@ export default function UnifiedGameSession({
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-8 max-w-lg mx-auto shadow-xl text-center flex flex-col items-center gap-6 my-12 animate-fade-in font-sans">
         <div className="h-20 w-20 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center animate-pulse">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-10 h-10">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
-          </svg>
+          <CaralIcon name="sync" size={40} color="currentColor" />
         </div>
         <div className="flex flex-col gap-2">
           <h2 className="text-2xl font-bold text-neutral-900">¡Vamos a repasar tus errores!</h2>
@@ -444,7 +440,7 @@ export default function UnifiedGameSession({
       setTimeout(() => {
         setShakeActive(false);
         handleStepFailure();
-      }, 1200);
+      }, revealCorrectAnswer ? 2600 : 1200);
     }
   };
 
@@ -536,7 +532,7 @@ export default function UnifiedGameSession({
       setTimeout(() => {
         setShakeActive(false);
         handleStepFailure();
-      }, 1600);
+      }, revealCorrectAnswer ? 3200 : 1600);
     }
   };
 
@@ -662,10 +658,14 @@ export default function UnifiedGameSession({
         onDeductHeart();
       }
 
+      // The right definition of the chosen concept, and the right concept of the chosen definition.
+      if (revealCorrectAnswer) setMatHintIds(new Set([conceptId, defId]));
+
       setTimeout(() => {
         setMatWrongConceptId(null);
         setMatWrongDefinitionId(null);
-      }, 400);
+        setMatHintIds(new Set());
+      }, revealCorrectAnswer ? 1600 : 400);
     }
   };
 
@@ -678,6 +678,8 @@ export default function UnifiedGameSession({
       return "Completa los espacios vacíos en la frase sobre Crestone:";
     } else if (currentStep.type === "matching") {
       return "Selecciona las parejas correspondientes. Asocia cada concepto de la izquierda con su definición de la derecha.";
+    } else if (currentStep.type === "crestone-simulation") {
+      return currentStep.data.descripcion || "Sigue las instrucciones para completar la misión de simulación.";
     }
     return "";
   };
@@ -704,9 +706,7 @@ export default function UnifiedGameSession({
         mascotLabel: "text-teal-600",
         barColor: "bg-emerald-500",
         svgIcon: (
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 text-teal-100">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
-          </svg>
+          <CaralIcon name="arrowsLeftRight" size={24} color="currentColor" classname="text-teal-100" />
         ),
       };
     } else if (currentStep.type === "fill-blanks") {
@@ -718,9 +718,19 @@ export default function UnifiedGameSession({
         mascotLabel: "text-sky-600",
         barColor: isReviewPhase ? "bg-orange-500" : "bg-sky-500",
         svgIcon: (
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 text-sky-100">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 14.25v2.25m3-4.5v4.5m3-6.75v6.75m3-9v9M6 20.25h12A2.25 2.25 0 0 0 20.25 18V6A2.25 2.25 0 0 0 18 3.75H6A2.25 2.25 0 0 0 3.75 6v12A2.25 2.25 0 0 0 6 20.25Z" />
-          </svg>
+          <CaralIcon name="sliderHorizontal" size={24} color="currentColor" classname="text-sky-100" />
+        ),
+      };
+    } else if (currentStep.type === "crestone-simulation") {
+      return {
+        bg: "from-slate-700 via-slate-800 to-slate-900",
+        iconColor: "text-slate-200",
+        mascotBg: "bg-slate-100",
+        mascotBorder: "border-slate-300",
+        mascotLabel: "text-slate-800",
+        barColor: "bg-emerald-500",
+        svgIcon: (
+          <CaralIcon name="play" size={24} color="currentColor" classname="text-slate-200" />
         ),
       };
     } else {
@@ -733,9 +743,7 @@ export default function UnifiedGameSession({
         mascotLabel: "text-info-main",
         barColor: isReviewPhase ? "bg-orange-500" : "bg-info-main",
         svgIcon: (
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 text-sky-100">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 21l8.982-8.997M17 3.5a2.5 2.5 0 1 1 3.5 3.5L8.25 19.75 3 21l1.25-5.25L17 3.5Z" />
-          </svg>
+          <CaralIcon name="clickCheck" size={24} color="currentColor" classname="text-sky-100" />
         ),
       };
     }
@@ -752,7 +760,7 @@ export default function UnifiedGameSession({
   }
 
   return (
-    <div className="flex flex-col gap-6 w-full max-w-4xl mx-auto my-4 font-sans select-none pb-24">
+    <div className={`flex flex-col w-full font-sans select-none ${currentStep?.type === "crestone-simulation" ? "max-w-full my-0 pb-0 gap-0 h-[80vh]" : "max-w-4xl mx-auto my-4 pb-24 gap-6"}`}>
       {/* Inline animations styling */}
       <style dangerouslySetInnerHTML={{
         __html: `
@@ -774,24 +782,25 @@ export default function UnifiedGameSession({
       `}} />
 
       {/* Header Banner */}
-      <div className={`bg-gradient-to-r ${theme.bg} text-white rounded-2xl p-5 md:p-6 shadow-md flex items-center justify-between`}>
-        <div className="flex flex-col gap-1">
-          {currentStep.subtitulo && <span className={`text-xs font-semibold uppercase tracking-wider ${theme.iconColor}`}>{currentStep.subtitulo}</span>}
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight">{currentStep.titulo}</h1>
+      {currentStep && currentStep.type !== "crestone-simulation" && (
+        <div className={`bg-gradient-to-r ${theme.bg} text-white rounded-2xl p-5 md:p-6 shadow-md flex items-center justify-between`}>
+          <div className="flex flex-col gap-1">
+            {currentStep.subtitulo && <span className={`text-xs font-semibold uppercase tracking-wider ${theme.iconColor}`}>{currentStep.subtitulo}</span>}
+            <h1 className="text-xl md:text-2xl font-bold tracking-tight">{currentStep.titulo}</h1>
+          </div>
+          <div className="bg-white/10 p-2.5 rounded-xl border border-white/20">
+            {theme.svgIcon}
+          </div>
         </div>
-        <div className="bg-white/10 p-2.5 rounded-xl border border-white/20">
-          {theme.svgIcon}
-        </div>
-      </div>
+      )}
 
       {/* Progress & Mascot Section */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-col gap-6 relative">
+      {currentStep && currentStep.type !== "crestone-simulation" && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-col gap-6 relative">
         <div className="flex items-center gap-4 justify-between">
           {onClose && (
             <button onClick={onClose} className="text-slate-400 hover:text-slate-600 transition-colors p-1.5 hover:bg-slate-50 rounded-lg">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
-              </svg>
+              <CaralIcon name="arrowLeft" size={20} color="currentColor" />
             </button>
           )}
 
@@ -809,28 +818,31 @@ export default function UnifiedGameSession({
         </div>
 
         {/* Mascot & Speech bubble */}
-        <div className="flex items-start gap-4 md:gap-6">
-          <div className={`w-16 h-16 md:w-20 md:h-20 rounded-full ${theme.mascotBg} overflow-hidden border ${theme.mascotBorder} shrink-0 flex items-center justify-center shadow-inner`}>
-            <img
-              src="/img/tim_skills.png"
-              alt="Tim Skills"
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                e.currentTarget.style.display = "none";
-              }}
-            />
+        {currentStep && (
+          <div className="flex items-start gap-4 md:gap-6">
+            <div className={`w-16 h-16 md:w-20 md:h-20 rounded-full ${theme.mascotBg} overflow-hidden border ${theme.mascotBorder} shrink-0 flex items-center justify-center shadow-inner`}>
+              <img
+                src="/img/tim_skills.png"
+                alt="Tim Skills"
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                }}
+              />
+            </div>
+            {/* Conversation Bubble */}
+            <div className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl rounded-tl-none p-4 md:p-5 relative">
+              <div className="absolute top-[-1px] left-[-9px] w-0 h-0 border-t-[10px] border-t-slate-50 border-r-[10px] border-r-transparent border-l-[10px] border-l-transparent transform -scale-x-100" />
+              <div className="absolute top-[-2px] left-[-10px] w-0 h-0 border-t-[11px] border-t-slate-200 border-r-[11px] border-r-transparent border-l-[11px] border-l-transparent transform -scale-x-100 z-[-1]" />
+              <span className={`text-xs font-bold ${theme.mascotLabel} uppercase tracking-wider block mb-1`}>Tim Skills</span>
+              <p className="text-neutral-800 font-semibold text-base md:text-lg leading-relaxed">
+                {getPromptText()}
+              </p>
+            </div>
           </div>
-          {/* Conversation Bubble */}
-          <div className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl rounded-tl-none p-4 md:p-5 relative">
-            <div className="absolute top-[-1px] left-[-9px] w-0 h-0 border-t-[10px] border-t-slate-50 border-r-[10px] border-r-transparent border-l-[10px] border-l-transparent transform -scale-x-100" />
-            <div className="absolute top-[-2px] left-[-10px] w-0 h-0 border-t-[11px] border-t-slate-200 border-r-[11px] border-r-transparent border-l-[11px] border-l-transparent transform -scale-x-100 z-[-1]" />
-            <span className={`text-xs font-bold ${theme.mascotLabel} uppercase tracking-wider block mb-1`}>Tim Skills</span>
-            <p className="text-neutral-800 font-semibold text-base md:text-lg leading-relaxed">
-              {getPromptText()}
-            </p>
-          </div>
-        </div>
+        )}
       </div>
+      )}
 
       {/* ----------------------------------------------------
           RENDER STEPS DYNAMICALLY
@@ -843,6 +855,8 @@ export default function UnifiedGameSession({
             const isSelected = mcSelectedOptIdx === idx;
             const showAsIncorrect = mcIsChecked && isSelected && !mcIsCorrect;
             const showAsCorrect = mcIsChecked && ((isSelected && mcIsCorrect) || (option.esCorrecta && isSelected));
+            // Course rule: after a wrong answer, the right option(s) light up too.
+            const isRevealed = revealCorrectAnswer && mcIsChecked && mcIsCorrect === false && !isSelected && Boolean(option.esCorrecta);
 
             return (
               <button
@@ -850,7 +864,7 @@ export default function UnifiedGameSession({
                 disabled={mcIsChecked || gameOver}
                 onClick={() => handleMcOptionSelect(idx)}
                 className={`flex items-center gap-4 p-4 rounded-2xl border-2 text-left cursor-pointer transition-all duration-200 select-none shadow-sm w-full ${
-                  showAsCorrect
+                  showAsCorrect || isRevealed
                     ? "bg-emerald-50 border-emerald-500 text-emerald-800"
                     : showAsIncorrect
                       ? "bg-rose-50 border-rose-500 text-rose-800"
@@ -861,7 +875,7 @@ export default function UnifiedGameSession({
               >
                 <div
                   className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors shrink-0 ${
-                    showAsCorrect
+                    showAsCorrect || isRevealed
                       ? "bg-emerald-500 text-white"
                       : showAsIncorrect
                         ? "bg-rose-500 text-white"
@@ -872,12 +886,15 @@ export default function UnifiedGameSession({
                 >
                   {mcIsChecked && isSelected ? (
                     mcIsCorrect ? renderIcon("check") : renderIcon("x")
+                  ) : isRevealed ? (
+                    renderIcon("check")
                   ) : (
                     renderIcon(option.icono)
                   )}
                 </div>
                 <span className="font-semibold text-base flex-1 text-neutral-800">
                   {option.texto}
+                  {isRevealed && <span className="block text-xs font-bold text-emerald-700">Respuesta correcta</span>}
                 </span>
               </button>
             );
@@ -925,15 +942,27 @@ export default function UnifiedGameSession({
                     : "bg-emerald-50 border-emerald-500 text-emerald-800";
                 }
 
+                // Course rule: a wrong word shows the right one beside it.
+                const rightWord =
+                  revealCorrectAnswer && fbIsChecked && isWrong
+                    ? (currentStep.data as Question).opciones.find((o) => o.encaje === slotIndex)?.texto
+                    : undefined;
+
                 return (
-                  <button
-                    key={idx}
-                    disabled={fbIsChecked}
-                    onClick={() => handleFbRemoveWord(slotIndex)}
-                    className={`min-w-[120px] h-10 border-2 rounded-xl inline-flex items-center justify-center align-middle mx-1.5 px-3 font-semibold transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${checkStyles}`}
-                  >
-                    {placed.texto}
-                  </button>
+                  <span key={idx} className="inline-flex items-center align-middle">
+                    <button
+                      disabled={fbIsChecked}
+                      onClick={() => handleFbRemoveWord(slotIndex)}
+                      className={`min-w-[120px] h-10 border-2 rounded-xl inline-flex items-center justify-center align-middle mx-1.5 px-3 font-semibold transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${checkStyles} ${rightWord ? "line-through" : ""}`}
+                    >
+                      {placed.texto}
+                    </button>
+                    {rightWord && (
+                      <span className="h-10 border-2 rounded-xl inline-flex items-center justify-center mr-1.5 px-3 font-semibold bg-emerald-50 border-emerald-500 text-emerald-800 animate-fade-in">
+                        {rightWord}
+                      </span>
+                    )}
+                  </span>
                 );
               })}
             </div>
@@ -1004,6 +1033,7 @@ export default function UnifiedGameSession({
               const isFading = matFadingIds.has(item.id);
               const isWrong = matWrongConceptId === item.id;
               const isSuccess = matSuccessConceptId === item.id;
+              const isHint = !isWrong && matHintIds.has(item.id);
 
               return (
                 <button
@@ -1012,6 +1042,8 @@ export default function UnifiedGameSession({
                   disabled={isFading}
                   className={`flex items-center gap-3 md:gap-4 p-3 md:p-4 h-16 md:h-20 rounded-2xl border-2 text-left cursor-pointer transition-all duration-300 select-none shadow-sm w-full ${isFading ? "opacity-0 scale-95 translate-x-4 pointer-events-none" : ""} ${isSuccess
                       ? "bg-emerald-50 border-emerald-500 text-emerald-800 scale-[1.02] animate-bounce"
+                      : isHint
+                        ? "bg-emerald-50 border-emerald-500 border-dashed text-emerald-800"
                       : isWrong
                         ? "bg-rose-50 border-rose-500 text-rose-800 animate-shake"
                         : isSelected
@@ -1056,6 +1088,7 @@ export default function UnifiedGameSession({
               const isFading = matFadingIds.has(item.id);
               const isWrong = matWrongDefinitionId === item.id;
               const isSuccess = matSuccessDefinitionId === item.id;
+              const isHint = !isWrong && matHintIds.has(item.id);
 
               return (
                 <button
@@ -1064,6 +1097,8 @@ export default function UnifiedGameSession({
                   disabled={isFading}
                   className={`flex items-center p-3 md:p-4 h-16 md:h-20 rounded-2xl border-2 text-left cursor-pointer transition-all duration-300 select-none shadow-sm w-full ${isFading ? "opacity-0 scale-95 -translate-x-4 pointer-events-none" : ""} ${isSuccess
                       ? "bg-emerald-50 border-emerald-500 text-emerald-800 scale-[1.02] animate-bounce"
+                      : isHint
+                        ? "bg-emerald-50 border-emerald-500 border-dashed text-emerald-800"
                       : isWrong
                         ? "bg-rose-50 border-rose-500 text-rose-800 animate-shake"
                         : isSelected
@@ -1078,6 +1113,32 @@ export default function UnifiedGameSession({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* 4. Crestone Simulation Game Renderer */}
+      {currentStep.type === "crestone-simulation" && (
+        <div className="w-full h-full animate-fade-in flex-1">
+          <CrestoneSimulationGame 
+            mission={currentStep.data} 
+            onComplete={() => {
+              if (!isReviewPhase) {
+                setCurrentStreak((prev) => {
+                  const next = prev + 1;
+                  setMaxStreak((max) => Math.max(max, next));
+                  return next;
+                });
+              }
+              handleStepSuccess();
+            }}
+            onError={() => {
+              if (!isReviewPhase) {
+                setCurrentStreak(0);
+                if (onDeductHeart) onDeductHeart();
+              }
+              // We could also record it as an error for review phase if desired, but for simulations losing a heart is the main feedback
+            }}
+          />
         </div>
       )}
     </div>

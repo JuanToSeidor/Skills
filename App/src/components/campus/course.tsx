@@ -1,4 +1,5 @@
 "use client";
+import { backendUrl } from "@/lib/backendUrl";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Drawer } from "caralstable";
@@ -18,12 +19,14 @@ interface Course {
 interface CoursecampusProps {
   course: Course;
   progress?: number;
+  isAvailable?: boolean;
+  onStartCourse?: () => void;
 }
 
-export default function Coursecampus({ course, progress = 0 }: CoursecampusProps) {
+export default function Coursecampus({ course, progress = 0, isAvailable = false, onStartCourse }: CoursecampusProps) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [lessons, setLessons] = useState<any[]>([]);
-  const [completedLessons, setCompletedLessons] = useState<number[]>([]);
+  const [completedLessons, setCompletedLessons] = useState<string[]>([]);
   const [drawerLoading, setDrawerLoading] = useState(false);
   const { token } = useAuth();
   const router = useRouter();
@@ -35,13 +38,13 @@ export default function Coursecampus({ course, progress = 0 }: CoursecampusProps
     const fetchDrawerData = async () => {
       try {
         setDrawerLoading(true);
-        const baseUrl = process.env.NEXT_PUBLIC_STRAPI_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:1337";
+        const baseUrl = backendUrl();
 
         // 1. Fetch user progress
         const progressRes = await fetch(`${baseUrl}/api/ranking/progress`, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        let completed: number[] = [];
+        let completed: string[] = [];
         if (progressRes.ok) {
           const progressJson = await progressRes.json();
           completed = progressJson.completedLessons || [];
@@ -83,7 +86,12 @@ export default function Coursecampus({ course, progress = 0 }: CoursecampusProps
     fetchDrawerData();
   }, [isDrawerOpen, token, course.id]);
 
-  const handlePlay = () => {
+  const handlePlay = (e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (isAvailable) {
+      if (onStartCourse) onStartCourse();
+      return;
+    }
     router.push(`/campus/curso/${course.id}`);
   };
 
@@ -106,36 +114,50 @@ export default function Coursecampus({ course, progress = 0 }: CoursecampusProps
             backgroundPosition: "center",
           }}
         >
-          <Button
-            variant="ghost"
-            iconName="dots"
-            isIconButton
-            className="text-slate-700 bg-white/80 border border-slate-200/50 hover:bg-white hover:text-slate-900 h-10 w-10 shadow-sm backdrop-blur-sm self-end rounded-lg transition-all duration-200"
-            size="lg"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsDrawerOpen(true);
-            }}
-          />
+          {!isAvailable && (
+            <Button
+              variant="ghost"
+              iconName="dots"
+              isIconButton
+              className="text-slate-700 bg-white/80 border border-slate-200/50 hover:bg-white hover:text-slate-900 h-10 w-10 shadow-sm backdrop-blur-sm self-end rounded-lg transition-all duration-200"
+              size="lg"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsDrawerOpen(true);
+              }}
+            />
+          )}
         </div>
 
         <div className="flex flex-col py-4 px-3.5 bg-[color:var(--container)] border-t border-slate-50">
           <h1 className="text-xl font-bold text-slate-800 group-hover:text-blue-600 transition-colors duration-200 line-clamp-1">{course.title}</h1>
           <p className="text-sm text-slate-500 mt-1 line-clamp-2 min-h-[40px]">{course.description}</p>
           
-          {/* Card progress bar */}
-          <div className="mt-4 flex flex-col gap-1.5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center text-xs">
-              <span className="text-slate-450 font-medium">Progreso</span>
-              <span className="text-blue-600 font-bold">{progress}%</span>
+          {isAvailable ? (
+            <div className="mt-4" onClick={(e) => e.stopPropagation()}>
+              <Button 
+                variant="info" 
+                className="w-full font-bold text-sm py-2" 
+                onClick={() => onStartCourse && onStartCourse()}
+              >
+                Empezar
+              </Button>
             </div>
-            <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-              <div 
-                className="bg-blue-500 h-full rounded-full transition-all duration-500 ease-out" 
-                style={{ width: `${progress}%` }} 
-              />
+          ) : (
+            /* Card progress bar */
+            <div className="mt-4 flex flex-col gap-1.5" onClick={(e) => e.stopPropagation()}>
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-slate-450 font-medium">Progreso</span>
+                <span className="text-blue-600 font-bold">{progress}%</span>
+              </div>
+              <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                <div 
+                  className="bg-blue-500 h-full rounded-full transition-all duration-500 ease-out" 
+                  style={{ width: `${progress}%` }} 
+                />
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 

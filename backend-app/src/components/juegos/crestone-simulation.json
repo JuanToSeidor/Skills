@@ -1,0 +1,32 @@
+{
+  "collectionName": "components_juegos_crestone_simulations",
+  "info": {
+    "displayName": "Crestone Simulation",
+    "icon": "play"
+  },
+  "options": {},
+  "attributes": {
+    "titulo": {
+      "type": "string",
+      "required": true
+    },
+    "subtitulo": {
+      "type": "string"
+    },
+    "descripcion": {
+      "type": "text"
+    },
+    "requirementsJson": {
+      "type": "json"
+    },
+    "Audio": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": [
+        "audios",
+        "files"
+      ]
+    }
+  }
+}

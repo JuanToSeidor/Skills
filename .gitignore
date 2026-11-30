@@ -1,0 +1,13 @@
+# Monorepo: only the apps and the deployment files are tracked.
+# Everything else in this folder (course material, videos, games, zips…) stays local.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/docker-compose.yml
+!/.github/
+!/App/
+!/backend-app/
+
+# Old App git history, kept as a local backup after the monorepo migration.
+/.app-git-backup/

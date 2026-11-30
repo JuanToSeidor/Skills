@@ -23,6 +23,8 @@ interface TimeAttackGameProps {
   onComplete: () => void;
   onClose?: () => void;
   onDeductHeart?: () => void;
+  /** Course rule: after a wrong answer, show the right one before moving on. */
+  revealCorrectAnswer?: boolean;
 }
 
 const renderOptionIcon = (iconName?: string) => {
@@ -88,6 +90,7 @@ export default function TimeAttackGame({
   onComplete,
   onClose,
   onDeductHeart,
+  revealCorrectAnswer = false,
 }: TimeAttackGameProps) {
   const totalTime = tiempoSegundos;
   
@@ -204,7 +207,7 @@ export default function TimeAttackGame({
         setShakeActive(false);
         setTimeDeductedActive(false);
         advanceQuestion();
-      }, 600);
+      }, revealCorrectAnswer ? 1500 : 600);
     }
   };
 
@@ -353,6 +356,8 @@ export default function TimeAttackGame({
           const isSelected = selectedOptIdx === idx;
           const showAsIncorrect = isChecked && isSelected && !isCorrect;
           const showAsCorrect = isChecked && ((isSelected && isCorrect) || (option.esCorrecta && isSelected));
+          // Course rule: after a wrong answer, the right option(s) light up too.
+          const isRevealed = revealCorrectAnswer && isChecked && isCorrect === false && !isSelected && Boolean(option.esCorrecta);
 
           return (
             <button
@@ -360,7 +365,7 @@ export default function TimeAttackGame({
               disabled={isChecked || gameOver}
               onClick={() => handleOptionSelect(idx)}
               className={`flex items-center gap-4 p-4 rounded-2xl border-2 text-left cursor-pointer transition-all duration-200 select-none shadow-sm w-full ${
-                showAsCorrect
+                showAsCorrect || isRevealed
                   ? "bg-emerald-50 border-emerald-500 text-emerald-800"
                   : showAsIncorrect
                     ? "bg-rose-50 border-rose-500 text-rose-800"
@@ -372,7 +377,7 @@ export default function TimeAttackGame({
               {/* Option Icon and checkmark renderer */}
               <div
                 className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors shrink-0 ${
-                  showAsCorrect
+                  showAsCorrect || isRevealed
                     ? "bg-emerald-500 text-white"
                     : showAsIncorrect
                       ? "bg-rose-500 text-white"
@@ -383,6 +388,8 @@ export default function TimeAttackGame({
               >
                 {isChecked && isSelected ? (
                   isCorrect ? renderOptionIcon("check") : renderOptionIcon("x")
+                ) : isRevealed ? (
+                  renderOptionIcon("check")
                 ) : (
                   renderOptionIcon(option.icono)
                 )}

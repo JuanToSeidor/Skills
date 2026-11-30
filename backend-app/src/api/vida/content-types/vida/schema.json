@@ -1,0 +1,41 @@
+{
+  "kind": "collectionType",
+  "collectionName": "vidas",
+  "info": {
+    "singularName": "vida",
+    "pluralName": "vidas",
+    "displayName": "Vidas",
+    "description": "Vidas de un usuario en una sección (lección principal). Una fila por usuario y sección."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "user": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "seccion": {
+      "type": "string",
+      "required": true
+    },
+    "hearts": {
+      "type": "integer",
+      "required": true,
+      "default": 5,
+      "min": 0,
+      "max": 5
+    },
+    "freeRechargesToday": {
+      "type": "integer",
+      "required": true,
+      "default": 0,
+      "min": 0
+    },
+    "lastRechargeDate": {
+      "type": "string"
+    }
+  }
+}
