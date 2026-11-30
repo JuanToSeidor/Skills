@@ -1,13 +1,11 @@
-# Monorepo: only the apps and the deployment files are tracked.
-# Everything else in this folder (course material, videos, games, zips…) stays local.
-/*
-!/.gitignore
-!/.gitattributes
-!/README.md
-!/docker-compose.yml
-!/.github/
-!/App/
-!/backend-app/
+# Each project has its own .gitignore (App/.gitignore, backend-app/.gitignore).
+# Only repo-wide rules go here.
 
-# Old App git history, kept as a local backup after the monorepo migration.
-/.app-git-backup/
+# Environment files with secrets
+.env
+.env.*
+!.env.example
+
+# OS and editor files
+.DS_Store
+Thumbs.db
