@@ -9,3 +9,4 @@
 # OS and editor files
 .DS_Store
 Thumbs.db
+claude mcp add --transport http skills h.md

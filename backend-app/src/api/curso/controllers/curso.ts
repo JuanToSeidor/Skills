@@ -196,6 +196,7 @@ export default factories.createCoreController(UID, ({ strapi }) => ({
     const published = await strapi.documents(UID).findOne({ documentId, status: 'published', fields: ['id'] } as any);
     if (form.estado === 'published') {
       await strapi.documents(UID).publish({ documentId });
+      await publishDraftLessons(strapi, documentId);
     } else if (published) {
       await strapi.documents(UID).unpublish({ documentId });
     }
@@ -221,8 +222,10 @@ export default factories.createCoreController(UID, ({ strapi }) => ({
     if (!draft) return ctx.notFound();
     const published = await strapi.documents(UID).findOne({ documentId, status: 'published', fields: ['id'] } as any);
 
-    if (visible) await strapi.documents(UID).publish({ documentId });
-    else if (published) await strapi.documents(UID).unpublish({ documentId });
+    if (visible) {
+      await strapi.documents(UID).publish({ documentId });
+      await publishDraftLessons(strapi, documentId);
+    } else if (published) await strapi.documents(UID).unpublish({ documentId });
 
     const [newDraft, newPublished] = await Promise.all([
       strapi.documents(UID).findOne({ documentId, status: 'draft', fields: ['updatedAt'] } as any),
@@ -666,6 +669,23 @@ async function createImportedLessons(
   }
 }
 
+
+/**
+ * Publish the course's lessons that were never published. Lessons created or imported while
+ * the course was a draft stay drafts, and students only get published lessons, so a course
+ * shown on the campus would otherwise open with no lessons.
+ */
+async function publishDraftLessons(strapi: any, courseDocumentId: string) {
+  const query = { filters: { cursos: { documentId: courseDocumentId } }, fields: ['id'], limit: -1 };
+  const [drafts, published] = await Promise.all([
+    strapi.documents(LESSON_UID).findMany({ ...query, status: 'draft' } as any),
+    strapi.documents(LESSON_UID).findMany({ ...query, status: 'published' } as any),
+  ]);
+  const publishedIds = new Set((published as any[]).map((l) => l.documentId));
+  for (const lesson of drafts as any[]) {
+    if (!publishedIds.has(lesson.documentId)) await strapi.documents(LESSON_UID).publish({ documentId: lesson.documentId });
+  }
+}
 
 /** Same rule as the Strapi admin: never published, published, or draft edited after the last publish. */
 function courseStatus(draft: any, published: any): 'draft' | 'published' | 'modified' {
