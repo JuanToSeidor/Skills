@@ -762,7 +762,7 @@ export default function CoursePlayerPage({
         }
 
         // 2. Fetch lessons linked to this course (populating Juego dynamic zone deeply)
-        const lessonsRes = await fetch(`${baseUrl}/api/lecciones?filters[cursos][documentId][$eq]=${courseId}&populate[0]=leccione&populate[1]=cursos&populate[2]=Video&populate[3]=Juego&populate[4]=Juego.preguntas&populate[5]=Juego.preguntas.opciones&populate[6]=Juego.parejas&populate[7]=Juego.requirements&populate[8]=Juego.Audio`, {
+        const lessonsRes = await fetch(`${baseUrl}/api/lecciones?filters[cursos][documentId][$eq]=${courseId}&populate[0]=leccione&populate[1]=cursos&populate[2]=Video&populate[3]=Juego&populate[4]=Juego.preguntas&populate[5]=Juego.preguntas.opciones&populate[6]=Juego.parejas&populate[7]=Juego.Audio`, {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store"
         });
