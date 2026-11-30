@@ -1,9 +1,10 @@
 # Builds the frontend and backend images, pushes them to Docker Hub and asks Portainer to redeploy.
 #
-# Settings → Secrets and variables → Actions:
-#   Variable DOCKERHUB_USERNAME     Docker Hub user or organization that owns the images
-#   Secret   DOCKERHUB_TOKEN        Docker Hub access token (Read & Write)
-#   Secret   PORTAINER_WEBHOOK_URL  Optional. Webhook of the Portainer stack (see README.md)
+# Settings → Environments → PRD (the build and deploy jobs run in that environment):
+#   DOCKERHUB_USERNAME     Docker Hub user or organization that owns the images
+#                          (secret or variable; a variable keeps image names readable in the logs)
+#   Secret DOCKERHUB_TOKEN        Docker Hub access token (Read & Write)
+#   Secret PORTAINER_WEBHOOK_URL  Optional. Webhook of the Portainer stack (see README.md)
 #
 # Images: <DOCKERHUB_USERNAME>/skills-frontend and <DOCKERHUB_USERNAME>/skills-backend,
 # tagged `latest` (main branch) and `sha-<commit>`.
@@ -55,6 +56,7 @@ jobs:
     name: Build ${{ matrix.name }}
     needs: changes
     runs-on: ubuntu-latest
+    environment: PRD
     strategy:
       fail-fast: false
       matrix:
@@ -79,14 +81,14 @@ jobs:
       - uses: docker/login-action@v3
         if: steps.skip.outputs.skip != 'true'
         with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
+          username: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - id: meta
         if: steps.skip.outputs.skip != 'true'
         uses: docker/metadata-action@v5
         with:
-          images: ${{ vars.DOCKERHUB_USERNAME }}/${{ matrix.image }}
+          images: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME }}/${{ matrix.image }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,format=short
@@ -107,6 +109,7 @@ jobs:
     needs: [changes, build]
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    environment: PRD
     steps:
       - name: Call the Portainer stack webhook
         env:

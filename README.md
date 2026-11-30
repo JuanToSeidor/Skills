@@ -30,11 +30,13 @@ Every push to `main` that changes `App/` or `backend-app/` runs [.github/workflo
 
 It can also be run by hand from the **Actions** tab (*Run workflow*), which builds both images.
 
-### 1. GitHub (Settings → Secrets and variables → Actions)
+### 1. GitHub (Settings → Environments → `PRD`)
+
+The build and deploy jobs run in the `PRD` environment, so these go in that environment.
 
 | Type | Name | Value |
 |---|---|---|
-| Variable | `DOCKERHUB_USERNAME` | Docker Hub user or organization that owns the images |
+| Secret or variable | `DOCKERHUB_USERNAME` | Docker Hub user or organization that owns the images |
 | Secret | `DOCKERHUB_TOKEN` | Docker Hub access token with *Read & Write* |
 | Secret | `PORTAINER_WEBHOOK_URL` | Stack webhook from step 3 (optional: without it, redeploy by hand) |
 
