@@ -9,7 +9,12 @@
 #   BACKEND_PUBLIC_URL   URL of the backend as the BROWSER sees it, e.g. https://api.skills.example.com
 #   APP_KEYS, API_TOKEN_SALT, ADMIN_JWT_SECRET, TRANSFER_TOKEN_SALT, JWT_SECRET, ENCRYPTION_KEY
 #                        Strapi secrets (keep the same values across deploys)
+#   PROXY_NETWORK        Docker network of Nginx Proxy Manager (shared with the other stacks)
 #   BACKEND_PORT / FRONTEND_PORT   Optional host ports (1337 / 3000)
+#
+# Nginx Proxy Manager reaches the containers through PROXY_NETWORK by their aliases:
+#   skills.<domain>      -> http://skills-frontend:3000
+#   api.skills.<domain>  -> http://skills-backend:1337
 
 services:
   backend:
@@ -31,6 +36,10 @@ services:
       DATABASE_FILENAME: .tmp/data.db
     ports:
       - "${BACKEND_PORT:-1337}:1337"
+    networks:
+      default:
+      proxy:
+        aliases: [skills-backend]
     volumes:
       # SQLite database and uploaded media survive redeploys.
       - skills-db:/opt/app/.tmp
@@ -50,10 +59,19 @@ services:
       SKILLS_BACKEND_URL: ${BACKEND_PUBLIC_URL:?Set BACKEND_PUBLIC_URL}
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
+    networks:
+      default:
+      proxy:
+        aliases: [skills-frontend]
     depends_on:
       backend:
         condition: service_healthy
     restart: unless-stopped
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?Set PROXY_NETWORK}
 
 volumes:
   skills-db:

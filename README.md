@@ -50,11 +50,15 @@ Create the token in *Account settings → Personal access tokens*. The repositor
 1. **Stacks → Add stack → Repository**: this repository, branch `main`, compose path `docker-compose.yml`.
 2. **Environment variables** of the stack (see the header of [docker-compose.yml](docker-compose.yml)):
    `DOCKERHUB_USERNAME`, `BACKEND_PUBLIC_URL` (backend URL as the browser sees it, e.g. `https://api.skills.example.com`)
+   `PROXY_NETWORK` (Docker network of Nginx Proxy Manager, e.g. `portal-mgmt`)
    and the Strapi secrets `APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `JWT_SECRET`, `ENCRYPTION_KEY`.
    Keep the secrets stable: changing them logs everyone out and breaks stored tokens.
-3. **GitOps updates**: enable it, mechanism **Webhook**, and turn on **Re-pull image**. Copy the webhook URL into the
+3. **Nginx Proxy Manager**: one Proxy Host per domain, with Let's Encrypt and *Force SSL*:
+   `skills.<domain>` → `http://skills-frontend:3000`, `api.skills.<domain>` → `http://skills-backend:1337`
+   (for the backend, *Advanced*: `client_max_body_size 100M; proxy_read_timeout 300s;`).
+4. **GitOps updates**: enable it, mechanism **Webhook**, and turn on **Re-pull image**. Copy the webhook URL into the
    `PORTAINER_WEBHOOK_URL` secret on GitHub.
-4. If the images are private: **Registries → Add registry → Docker Hub** with a read token.
+5. If the images are private: **Registries → Add registry → Docker Hub** with a read token.
 
 The SQLite database and the uploaded media live in the `skills-db` and `skills-uploads` volumes, so they survive redeploys.
 Back them up before upgrades.
