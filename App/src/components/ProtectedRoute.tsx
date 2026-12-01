@@ -3,13 +3,14 @@
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { ForcePasswordChange } from '@/components/ForcePasswordChange';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
 }
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { isLoggedIn, isLoading } = useAuth();
+  const { isLoggedIn, isLoading, user } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -30,6 +31,11 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   // Only render children if logged in
   if (!isLoggedIn) {
     return null;
+  }
+
+  // Signed in with a temporary password from the workspace admin: choose a new one first.
+  if (user?.mustChangePassword) {
+    return <ForcePasswordChange />;
   }
 
   return <>{children}</>;

@@ -73,6 +73,8 @@ export interface User {
   cursos?: any[];
   /** users-permissions role, returned by /users/me. `type` is the stable key (e.g. "course_admin"). */
   role?: { name: string; type: string } | null;
+  /** Signed in with a temporary password set by the workspace admin: must choose their own. */
+  mustChangePassword?: boolean;
 }
 
 export interface HelpItem {
@@ -183,6 +185,44 @@ export interface AdminCertificadoFilters {
   total: number;
   cursos: AdminFilterOption[];
   workspaces: AdminFilterOption[];
+}
+
+/** A user of the admin's workspace (GET /workspace-admin/usuarios). */
+export interface WorkspaceUser {
+  id: number;
+  nombre: string;
+  apellido: string;
+  email: string;
+  /** Workspace admins are managed from Strapi and cannot be edited here. */
+  esAdmin: boolean;
+  /** Has not signed in and replaced the temporary password yet. */
+  pendiente: boolean;
+  bloqueado: boolean;
+  /** Courses started. */
+  cursos: number;
+  certificados: number;
+  createdAt: string;
+}
+
+/** A published course as the workspace admin sees it (GET /workspace-admin/cursos). */
+export interface WorkspaceCourse {
+  documentId: string;
+  titulo: string;
+  descripcionCorta: string;
+  nivel: string | null;
+  /** Brand name, e.g. "Crestone". */
+  marca: string | null;
+  miniatura: { url: string; alt: string } | null;
+  /** Visible to the workspace's users. */
+  habilitado: boolean;
+  /** Users of the workspace who started it. */
+  alumnos: number;
+}
+
+export interface WorkspaceUserInput {
+  nombre: string;
+  apellido: string;
+  email: string;
 }
 
 /** Workspace filter value for students without a workspace (same as the backend). */
@@ -622,7 +662,7 @@ export const strapiApi = {
   },
 
   /** Deletes a lesson and every lesson under it; returns the deleted documentIds. */
-  /** One page of issued certificates, all workspaces, filtered and sorted by the server (course_admin only). */
+  /** One page of issued certificates, filtered and sorted by the server. course_admin: every workspace; workspace_admin: their own. */
   async getAdminCertificados(token: string, params: AdminCertificadosQuery): Promise<AdminCertificadosPage> {
     const search = new URLSearchParams({
       start: String(params.start),
@@ -643,7 +683,7 @@ export const strapiApi = {
     return { data: json.data as AdminCertificado[], total: json.meta.total, hasMore: json.meta.hasMore };
   },
 
-  /** Courses and workspaces that have certificates, with their counts (course_admin only). */
+  /** Courses and workspaces that have certificates, with their counts, within the admin's scope. */
   async getAdminCertificadoFilters(token: string): Promise<AdminCertificadoFilters> {
     const response = await fetch(`${apiUrl()}/admin/certificados/filtros`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -652,6 +692,67 @@ export const strapiApi = {
     const json = await response.json().catch(() => null);
     if (!response.ok) throw new Error(json?.error?.message || 'No se pudieron cargar los filtros');
     return json.data as AdminCertificadoFilters;
+  },
+
+  /** Every user of the admin's workspace (workspace_admin only). */
+  async getWorkspaceUsers(token: string): Promise<WorkspaceUser[]> {
+    const response = await fetch(`${apiUrl()}/workspace-admin/usuarios`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    });
+    const json = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(json?.error?.message || 'No se pudieron cargar los usuarios');
+    return json.data as WorkspaceUser[];
+  },
+
+  /** Create a student in the admin's workspace. The temporary password is only in this response. */
+  async createWorkspaceUser(
+    token: string,
+    input: WorkspaceUserInput,
+  ): Promise<{ user: WorkspaceUser; temporaryPassword: string }> {
+    const response = await fetch(`${apiUrl()}/workspace-admin/usuarios`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    const json = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(json?.error?.message || 'No se pudo crear el usuario');
+    return json.data;
+  },
+
+  /** Edit the name and email of a student of the admin's workspace. */
+  async updateWorkspaceUser(token: string, id: number, input: WorkspaceUserInput): Promise<WorkspaceUser> {
+    const response = await fetch(`${apiUrl()}/workspace-admin/usuarios/${id}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    const json = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(json?.error?.message || 'No se pudo guardar el usuario');
+    return json.data as WorkspaceUser;
+  },
+
+  /** Every published course, with whether it is enabled for the admin's workspace (workspace_admin only). */
+  async getWorkspaceCourses(token: string): Promise<WorkspaceCourse[]> {
+    const response = await fetch(`${apiUrl()}/workspace-admin/cursos`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    });
+    const json = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(json?.error?.message || 'No se pudieron cargar los cursos');
+    return json.data as WorkspaceCourse[];
+  },
+
+  /** Enable or disable a course for the admin's workspace. Returns the resulting state. */
+  async setWorkspaceCourseEnabled(token: string, documentId: string, habilitado: boolean): Promise<boolean> {
+    const response = await fetch(`${apiUrl()}/workspace-admin/cursos/${encodeURIComponent(documentId)}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ habilitado }),
+    });
+    const json = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(json?.error?.message || 'No se pudo cambiar el curso');
+    return json.data.habilitado as boolean;
   },
 
   /** Every brand, for the brand admin (course_admin only). */

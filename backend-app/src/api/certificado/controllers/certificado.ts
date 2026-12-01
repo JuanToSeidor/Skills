@@ -36,22 +36,39 @@ const ADMIN_SORTS: Record<string, (dir: 'asc' | 'desc') => Record<string, unknow
   workspace: (dir) => ({ user: { workspace: { nombre: dir } } }),
 };
 
-/** The route permission already limits this to course_admin; this is a second check. */
-async function requireCourseAdmin(strapi: any, ctx: any): Promise<boolean> {
+/**
+ * Which certificates the admin can list: a course_admin sees every workspace (`workspace: null`),
+ * a workspace_admin only the students of their own workspace. Answers 401/403 and returns null
+ * for anyone else. The route permission already limits these endpoints; this is a second check.
+ */
+async function adminScope(strapi: any, ctx: any): Promise<{ workspace: string | null } | null> {
   const user = ctx.state.user;
   if (!user) {
     ctx.unauthorized();
-    return false;
+    return null;
   }
   const full = await strapi.db.query('plugin::users-permissions.user').findOne({
     where: { id: user.id },
-    populate: ['role'],
+    select: ['id', 'blocked'],
+    populate: { role: { select: ['type'] }, workspace: { select: ['documentId'] } },
   });
-  if (!full || full.blocked || full.role?.type !== ROLE_TYPES.courseAdmin) {
+  if (!full || full.blocked) {
     ctx.forbidden();
-    return false;
+    return null;
   }
-  return true;
+  if (full.role?.type === ROLE_TYPES.courseAdmin) return { workspace: null };
+  if (full.role?.type === ROLE_TYPES.workspaceAdmin && full.workspace?.documentId) {
+    return { workspace: full.workspace.documentId };
+  }
+  ctx.forbidden();
+  return null;
+}
+
+/** Restricts a where clause (DB query syntax) to the admin's scope. */
+function scoped(where: Record<string, unknown>, scope: { workspace: string | null }) {
+  if (!scope.workspace) return where;
+  const own = { user: { workspace: { documentId: scope.workspace } } };
+  return Object.keys(where).length > 0 ? { $and: [where, own] } : own;
 }
 
 const csv = (value: unknown) =>
@@ -113,7 +130,7 @@ function toAdminCertificado(c: any) {
 
 export default factories.createCoreController(UID, ({ strapi }) => ({
   /**
-   * Issued certificates for the campus course admin (all workspaces), a page at a time
+   * Issued certificates for the campus admins, a page at a time
    * for infinite scroll. Filters, search and sort run here so every page is consistent.
    *
    * Query: start (default 0), limit (1-100, default 20), sort (`<field>:<asc|desc>`, fields in
@@ -121,7 +138,8 @@ export default factories.createCoreController(UID, ({ strapi }) => ({
    * NO_WORKSPACE for users without one), q (student name, email or certificate code).
    */
   async adminList(ctx) {
-    if (!(await requireCourseAdmin(strapi, ctx))) return;
+    const scope = await adminScope(strapi, ctx);
+    if (!scope) return;
 
     const query = ctx.query as Record<string, unknown>;
     const start = Math.max(0, Number.parseInt(String(query.start ?? '0'), 10) || 0);
@@ -130,7 +148,7 @@ export default factories.createCoreController(UID, ({ strapi }) => ({
     const sortBy = ADMIN_SORTS[sortField] ?? ADMIN_SORTS.fecha;
     const direction: 'asc' | 'desc' = sortDir === 'asc' ? 'asc' : 'desc';
 
-    const where = adminWhere(query);
+    const where = scoped(adminWhere(query), scope);
     const [total, certificados] = await Promise.all([
       strapi.db.query(UID).count({ where }),
       strapi.db.query(UID).findMany({
@@ -156,11 +174,13 @@ export default factories.createCoreController(UID, ({ strapi }) => ({
     };
   },
 
-  /** Filter options for the course admin's certificate list: courses and workspaces with their counts. */
+  /** Filter options for the admin certificate list: courses and workspaces with their counts, within the admin scope. */
   async adminFilters(ctx) {
-    if (!(await requireCourseAdmin(strapi, ctx))) return;
+    const scope = await adminScope(strapi, ctx);
+    if (!scope) return;
 
     const all = await strapi.db.query(UID).findMany({
+      where: scoped({}, scope),
       select: ['id'],
       populate: {
         user: { select: ['id'], populate: { workspace: { select: ['documentId', 'nombre'] } } },

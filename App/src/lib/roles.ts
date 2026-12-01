@@ -37,7 +37,8 @@ export const ADMIN_PAGES = [
     label: 'Certificados',
     icon: 'certificate',
     path: '/campus/admin/certificados',
-    roles: [ROLES.courseAdmin],
+    // course_admin sees every workspace; workspace_admin only their own (scoped by the backend).
+    roles: [ROLES.courseAdmin, ROLES.workspaceAdmin],
   },
   {
     label: 'AI assist',
@@ -49,6 +50,13 @@ export const ADMIN_PAGES = [
     label: 'Usuarios',
     icon: 'users',
     path: '/campus/admin/usuarios',
+    roles: [ROLES.workspaceAdmin],
+  },
+  {
+    // The courses the workspace admin enables for their users (not the course editor).
+    label: 'Cursos del workspace',
+    icon: 'bookmark',
+    path: '/campus/admin/catalogo',
     roles: [ROLES.workspaceAdmin],
   },
   {

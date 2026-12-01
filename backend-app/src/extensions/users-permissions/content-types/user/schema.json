@@ -102,6 +102,10 @@
     "apellido": {
       "type": "string"
     },
+    "mustChangePassword": {
+      "type": "boolean",
+      "default": false
+    },
     "certificados": {
       "type": "relation",
       "relation": "oneToMany",

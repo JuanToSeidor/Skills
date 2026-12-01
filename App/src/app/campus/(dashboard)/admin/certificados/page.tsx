@@ -12,7 +12,7 @@ import {
   type AdminCertificadosQuery,
   type AdminFilterOption,
 } from "@/lib/api";
-import { ROLES } from "@/lib/roles";
+import { ROLES, hasRole } from "@/lib/roles";
 
 const PAGE_SIZE = 20;
 const SEARCH_DELAY_MS = 300;
@@ -124,7 +124,10 @@ function CheckboxGroup({
 }
 
 export default function AdminCertificadosPage() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  // A course admin sees every workspace; a workspace admin only theirs (the backend scopes the list).
+  const allWorkspaces = hasRole(user, [ROLES.courseAdmin]);
+  const visibleColumns = allWorkspaces ? columns : columns.filter((c) => c.key !== "workspace");
 
   const [rows, setRows] = useState<AdminCertificado[]>([]);
   const [total, setTotal] = useState(0);
@@ -239,14 +242,17 @@ export default function AdminCertificadosPage() {
   };
 
   return (
-    <RoleGuard allow={[ROLES.courseAdmin]}>
+    <RoleGuard allow={[ROLES.courseAdmin, ROLES.workspaceAdmin]}>
       <div className="flex flex-col gap-6 w-full">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
             <p className="text-neutral-800 text-sm font-medium">Administrador</p>
             <h1 className="text-2xl font-semibold text-neutral-900">Certificados</h1>
             <p className="text-neutral-800">
-              Certificados emitidos al completar un curso, de todos los workspaces. Haz clic en una columna para ordenar.
+              {allWorkspaces
+                ? "Certificados emitidos al completar un curso, de todos los workspaces."
+                : `Certificados emitidos a los usuarios de ${user?.workspace?.nombre || "tu workspace"} al completar un curso.`}{" "}
+              Haz clic en una columna para ordenar.
             </p>
           </div>
 
@@ -320,7 +326,7 @@ export default function AdminCertificadosPage() {
               <div className={isLoading ? "opacity-60 transition-opacity" : "transition-opacity"}>
                 <SortableTable
                   data={rows}
-                  columns={columns}
+                  columns={visibleColumns}
                   rowKey={(c) => c.id}
                   sort={sort}
                   onSortChange={(next) => setSort(next as Sort)}
@@ -355,7 +361,9 @@ export default function AdminCertificadosPage() {
             ) : (
               <>
                 <CheckboxGroup title="Cursos" options={filters.cursos} selected={cursos} onChange={setCursos} />
-                <CheckboxGroup title="Workspaces" options={filters.workspaces} selected={workspaces} onChange={setWorkspaces} />
+                {allWorkspaces && (
+                  <CheckboxGroup title="Workspaces" options={filters.workspaces} selected={workspaces} onChange={setWorkspaces} />
+                )}
               </>
             )}
           </div>

@@ -37,8 +37,8 @@ jobs:
     name: Detect changes
     runs-on: ubuntu-latest
     outputs:
-      frontend: ${{ steps.filter.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch' && inputs.force_all }}
-      backend: ${{ steps.filter.outputs.backend == 'true' || github.event_name == 'workflow_dispatch' && inputs.force_all }}
+      # JSON list with only the images that must be rebuilt, e.g. [{"name":"frontend",...}]
+      matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
       - id: filter
@@ -52,40 +52,41 @@ jobs:
               - "backend-app/**"
               - ".github/workflows/docker-images.yml"
 
+      - id: matrix
+        name: Select images to build
+        env:
+          FRONTEND: ${{ steps.filter.outputs.frontend == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force_all) }}
+          BACKEND: ${{ steps.filter.outputs.backend == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force_all) }}
+        run: |
+          items=()
+          [ "$FRONTEND" = "true" ] && items+=('{"name":"frontend","context":"App","image":"skills-frontend"}')
+          [ "$BACKEND" = "true" ] && items+=('{"name":"backend","context":"backend-app","image":"skills-backend"}')
+          matrix="[$(IFS=,; echo "${items[*]}")]"
+          echo "Images to build: $matrix"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build ${{ matrix.name }}
     needs: changes
+    # Only the images whose folder changed get a job; if none changed, build (and deploy) are skipped.
+    if: needs.changes.outputs.matrix != '[]'
     runs-on: ubuntu-latest
     environment: PRD
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: frontend
-            context: App
-            image: skills-frontend
-          - name: backend
-            context: backend-app
-            image: skills-backend
+        include: ${{ fromJSON(needs.changes.outputs.matrix) }}
     steps:
-      - name: Skip unchanged image
-        id: skip
-        run: echo "skip=${{ needs.changes.outputs[matrix.name] != 'true' }}" >> "$GITHUB_OUTPUT"
-
       - uses: actions/checkout@v4
-        if: steps.skip.outputs.skip != 'true'
 
       - uses: docker/setup-buildx-action@v3
-        if: steps.skip.outputs.skip != 'true'
 
       - uses: docker/login-action@v3
-        if: steps.skip.outputs.skip != 'true'
         with:
           username: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - id: meta
-        if: steps.skip.outputs.skip != 'true'
         uses: docker/metadata-action@v5
         with:
           images: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME }}/${{ matrix.image }}
@@ -94,7 +95,6 @@ jobs:
             type=sha,format=short
 
       - uses: docker/build-push-action@v6
-        if: steps.skip.outputs.skip != 'true'
         with:
           context: ${{ matrix.context }}
           push: true
@@ -106,8 +106,7 @@ jobs:
 
   deploy:
     name: Redeploy in Portainer
-    needs: [changes, build]
-    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true'
+    needs: build
     runs-on: ubuntu-latest
     environment: PRD
     steps:

@@ -98,20 +98,39 @@ const COURSE_ADMIN_ACTIONS: string[] = [
   'api::marca.marca.adminList',
   'api::marca.marca.adminCreate',
   'api::marca.marca.adminUpdate',
-  'api::certificado.certificado.adminList',
-  'api::certificado.certificado.adminFilters',
   // AI assist: MCP tokens for the course admin (src/ai-assist/linked-admin.ts).
   'api::ai-assist.ai-assist.listTokens',
   'api::ai-assist.ai-assist.createToken',
   'api::ai-assist.ai-assist.revokeToken',
 ];
 
+/**
+ * Issued certificates list: both admin roles. The controller scopes it, so a
+ * workspace_admin only gets the students of their own workspace.
+ */
+const CERTIFICATE_ADMIN_ACTIONS: string[] = [
+  'api::certificado.certificado.adminList',
+  'api::certificado.certificado.adminFilters',
+];
+
+/** Campus workspace admin endpoints, scoped to the admin's own workspace: only workspace_admin gets them. */
+const WORKSPACE_ADMIN_ACTIONS: string[] = [
+  'api::workspace-admin.workspace-admin.listUsers',
+  'api::workspace-admin.workspace-admin.createUser',
+  'api::workspace-admin.workspace-admin.updateUser',
+  'api::workspace-admin.workspace-admin.listCourses',
+  'api::workspace-admin.workspace-admin.setCourseEnabled',
+];
+
 const FORBIDDEN_PERMISSIONS: Record<string, string[]> = {
   ...Object.fromEntries(LOGGED_IN_ROLES.map((role) => [role, BASE_FORBIDDEN])),
-  authenticated: [...BASE_FORBIDDEN, ...COURSE_ADMIN_ACTIONS],
+  authenticated: [...BASE_FORBIDDEN, ...COURSE_ADMIN_ACTIONS, ...CERTIFICATE_ADMIN_ACTIONS, ...WORKSPACE_ADMIN_ACTIONS],
+  [ROLE_TYPES.courseAdmin]: [...BASE_FORBIDDEN, ...WORKSPACE_ADMIN_ACTIONS],
   [ROLE_TYPES.workspaceAdmin]: [...BASE_FORBIDDEN, ...COURSE_ADMIN_ACTIONS],
   public: [
     ...COURSE_ADMIN_ACTIONS,
+    ...CERTIFICATE_ADMIN_ACTIONS,
+    ...WORKSPACE_ADMIN_ACTIONS,
     // Course content (including game answers) must require login.
     'api::curso.curso.find',
     'api::curso.curso.findOne',
@@ -131,7 +150,8 @@ const FORBIDDEN_PERMISSIONS: Record<string, string[]> = {
  */
 const REQUIRED_PERMISSIONS: Record<string, string[]> = {
   ...Object.fromEntries(LOGGED_IN_ROLES.map((role) => [role, BASE_REQUIRED])),
-  [ROLE_TYPES.courseAdmin]: [...BASE_REQUIRED, ...COURSE_ADMIN_ACTIONS],
+  [ROLE_TYPES.courseAdmin]: [...BASE_REQUIRED, ...COURSE_ADMIN_ACTIONS, ...CERTIFICATE_ADMIN_ACTIONS],
+  [ROLE_TYPES.workspaceAdmin]: [...BASE_REQUIRED, ...CERTIFICATE_ADMIN_ACTIONS, ...WORKSPACE_ADMIN_ACTIONS],
   public: [
     // Tenant branding by subdomain before login, and public certificate verification.
     'api::workspace.workspace.find',

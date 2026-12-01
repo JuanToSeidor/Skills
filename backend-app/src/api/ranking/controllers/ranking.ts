@@ -483,7 +483,12 @@ export default {
         if (newPassword.length < 6) {
           return ctx.badRequest('La nueva contraseña debe tener al menos 6 caracteres.');
         }
+        if (newPassword === currentPassword) {
+          return ctx.badRequest('La nueva contraseña debe ser distinta de la actual.');
+        }
         updateData.password = newPassword;
+        // A temporary password set by the workspace admin is replaced by the user's own.
+        updateData.mustChangePassword = false;
       }
 
       if (Object.keys(updateData).length > 0) {

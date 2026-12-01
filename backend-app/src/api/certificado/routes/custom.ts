@@ -1,7 +1,7 @@
 export default {
   routes: [
     {
-      // Campus course admin: every issued certificate.
+      // Campus admins: issued certificates (course_admin: all; workspace_admin: own workspace).
       method: 'GET',
       path: '/admin/certificados',
       handler: 'certificado.adminList',
@@ -11,7 +11,7 @@ export default {
       },
     },
     {
-      // Campus course admin: filter options (courses and workspaces with counts).
+      // Campus admins: filter options (courses and workspaces with counts).
       method: 'GET',
       path: '/admin/certificados/filtros',
       handler: 'certificado.adminFilters',
