@@ -181,7 +181,7 @@ export default function GameSuccessScreen({
 
   return (
     <div
-      className="bg-[#07153a] rounded-3xl overflow-hidden shadow-2xl relative w-full max-w-2xl mx-auto p-8 flex flex-col items-center justify-center gap-8 min-h-[600px] border border-[#0d245c] text-white select-none animate-fade-in font-sans"
+      className="bg-seidor-main rounded-3xl overflow-hidden shadow-2xl relative w-full max-w-2xl mx-auto p-8 flex flex-col items-center justify-center gap-8 min-h-[600px] border border-[#0d245c] text-white select-none animate-fade-in font-sans"
     >
       {/* Confetti Canvas */}
       <canvas
@@ -216,7 +216,7 @@ export default function GameSuccessScreen({
           <span className="font-extrabold text-[13px] md:text-sm text-white uppercase tracking-wider select-none py-0.5">
             Total xp
           </span>
-          <div className="bg-[#07153a] py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 w-full shrink-0">
+          <div className="bg-seidor-main py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 w-full shrink-0">
             <img src="/img/bolt.svg" alt="Bolt icon" className="w-5 h-5 md:w-6 md:h-6 object-contain" />
             <span className="font-black text-[#f88a00] text-base md:text-lg tracking-tight leading-none">
               +{xpEarned}
@@ -229,7 +229,7 @@ export default function GameSuccessScreen({
           <span className="font-extrabold text-[13px] md:text-sm text-white uppercase tracking-wider select-none py-0.5">
             Increíble
           </span>
-          <div className="bg-[#07153a] py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 w-full shrink-0">
+          <div className="bg-seidor-main py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 w-full shrink-0">
             <img src="/img/flag.svg" alt="Flag icon" className="w-5 h-5 md:w-6 md:h-6 object-contain" />
             <span className="font-black text-[#44ca9f] text-base md:text-lg tracking-tight leading-none">
               {maxStreak}
@@ -238,13 +238,13 @@ export default function GameSuccessScreen({
         </div>
 
         {/* Elapsed Time Card (Veloz) */}
-        <div className="bg-[#0191ff] p-1 flex flex-col gap-1.5 items-center rounded-xl shadow-md border border-[#33a7ff]/25">
+        <div className="bg-info-main p-1 flex flex-col gap-1.5 items-center rounded-xl shadow-md border border-info-light">
           <span className="font-extrabold text-[13px] md:text-sm text-white uppercase tracking-wider select-none py-0.5">
             Veloz
           </span>
-          <div className="bg-[#07153a] py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 w-full shrink-0">
+          <div className="bg-seidor-main py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 w-full shrink-0">
             <img src="/img/clock.svg" alt="Clock icon" className="w-5 h-5 md:w-6 md:h-6 object-contain" />
-            <span className="font-black text-[#0191ff] text-base md:text-lg tracking-tight leading-none">
+            <span className="font-black text-info-main text-base md:text-lg tracking-tight leading-none">
               {formatTime(totalTimeSeconds)}
             </span>
           </div>
@@ -264,7 +264,7 @@ export default function GameSuccessScreen({
         {/* Siguiente Lección button */}
         <button
           onClick={onComplete}
-          className="flex-1 h-14 bg-[#0191ff] hover:bg-[#007ee6] active:scale-[0.98] transition-all rounded-xl font-bold text-white text-base shadow-lg flex items-center justify-center"
+          className="flex-1 h-14 bg-info-main hover:bg-info-hard active:scale-[0.98] transition-all rounded-xl font-bold text-white text-base shadow-lg flex items-center justify-center"
         >
           Siguiente lección
         </button>

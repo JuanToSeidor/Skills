@@ -290,8 +290,18 @@ export default function CampusDashboard() {
         {/* Left column: banner, stats and courses */}
         <div className="flex flex-col gap-6 min-w-0">
 
-          {/* Hero Banner */}
-          <div className="bg-gradient-to-r from-slate-50 to-blue-50/40 rounded-2xl overflow-hidden relative min-h-[244px] flex flex-col md:flex-row items-center justify-between p-6 md:p-8 border border-slate-100/80 shadow-sm">
+          {/* Hero Banner: the workspace's banner fills the whole block; without one, the platform's release banner. */}
+          {user?.workspace?.banner?.url ? (
+            <div className="rounded-2xl overflow-hidden relative h-[244px] border border-slate-100/80 shadow-sm bg-slate-100">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={user.workspace.banner.url.startsWith("http") ? user.workspace.banner.url : `${baseBackendUrl}${user.workspace.banner.url}`}
+                alt={`Banner de ${user.workspace.nombre}`}
+                className="h-full w-full object-cover"
+              />
+            </div>
+          ) : (
+          <div className="bg-gradient-to-r from-slate-50 to-info-100 rounded-2xl overflow-hidden relative min-h-[244px] flex flex-col md:flex-row items-center justify-between p-6 md:p-8 border border-slate-100/80 shadow-sm">
             <div className="w-full md:w-[60%] flex flex-col gap-2 z-10">
               <span className="title-gradient font-bold text-sm uppercase tracking-wider">New release</span>
               <h2 className="text-3xl font-extrabold text-slate-800 leading-tight">¡Daiana Basics</h2>
@@ -305,17 +315,10 @@ export default function CampusDashboard() {
               </div>
             </div>
             <div className="w-full md:w-[35%] flex justify-end items-center mt-4 md:mt-0 z-10">
-              {user?.workspace?.banner?.url ? (
-                <img
-                  src={user.workspace.banner.url.startsWith("http") ? user.workspace.banner.url : `${baseBackendUrl}${user.workspace.banner.url}`}
-                  alt="Workspace Banner"
-                  className="h-44 object-contain"
-                />
-              ) : (
-                <img src="/img/robot_banner.png" alt="Robot Daiana" className="h-44 object-contain" />
-              )}
+              <img src="/img/robot_banner.png" alt="Robot Daiana" className="h-44 object-contain" />
             </div>
           </div>
+          )}
 
           {/* Stats Bar */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -380,7 +383,7 @@ export default function CampusDashboard() {
 
             {/* Ranking Title */}
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h3 className="font-bold text-lg text-[#07153a] flex items-center gap-2">
+              <h3 className="font-bold text-lg text-seidor-main flex items-center gap-2">
                 Ranking global
               </h3>
               <span className="text-xs font-semibold text-slate-400 bg-slate-50 px-2 py-0.5 rounded-full border border-slate-100">
@@ -424,7 +427,7 @@ export default function CampusDashboard() {
                     <div
                       key={player.id}
                       className={`flex items-center gap-3 p-2 rounded-xl border transition-all duration-200 ${isSelf
-                        ? 'bg-blue-50/70 border-blue-200 shadow-sm'
+                        ? 'bg-info-100 border-info-light shadow-sm'
                         : 'bg-white border-transparent hover:bg-slate-50 hover:border-slate-100'
                         }`}
                     >
@@ -441,14 +444,14 @@ export default function CampusDashboard() {
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <p className={`text-sm truncate ${isSelf ? 'font-bold text-blue-900' : 'font-semibold text-slate-700'}`}>
-                          {player.username} {isSelf && <span className="text-[10px] font-normal bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded-full ml-1">Tú</span>}
+                        <p className={`text-sm truncate ${isSelf ? 'font-bold text-info-hard' : 'font-semibold text-slate-700'}`}>
+                          {player.username} {isSelf && <span className="text-[10px] font-normal bg-info-light text-info-hard px-1.5 py-0.5 rounded-full ml-1">Tú</span>}
                         </p>
                         <p className="text-[11px] text-slate-400">Estudiante</p>
                       </div>
 
                       <div className="text-right shrink-0">
-                        <span className={`text-sm font-extrabold ${isSelf ? 'text-blue-600' : 'text-slate-800'}`}>
+                        <span className={`text-sm font-extrabold ${isSelf ? 'text-info-main' : 'text-slate-800'}`}>
                           {player.Exp}
                         </span>
                         <span className="text-[10px] font-bold text-slate-400 ml-0.5">XP</span>
@@ -466,8 +469,8 @@ export default function CampusDashboard() {
                       <div className="h-[1px] bg-slate-100 flex-1" />
                     </div>
 
-                    <div className="flex items-center gap-3 p-2 rounded-xl border bg-blue-50/70 border-blue-200 shadow-sm">
-                      <div className="flex items-center justify-center w-7 shrink-0 text-sm font-black text-blue-800">
+                    <div className="flex items-center gap-3 p-2 rounded-xl border bg-info-100 border-info-light shadow-sm">
+                      <div className="flex items-center justify-center w-7 shrink-0 text-sm font-black text-info-hard">
                         {currentUserRankInfo.rank}
                       </div>
 
@@ -479,14 +482,14 @@ export default function CampusDashboard() {
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-blue-900 truncate">
-                          {user?.username} <span className="text-[10px] font-normal bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded-full ml-1">Tú</span>
+                        <p className="text-sm font-bold text-info-hard truncate">
+                          {user?.username} <span className="text-[10px] font-normal bg-info-light text-info-hard px-1.5 py-0.5 rounded-full ml-1">Tú</span>
                         </p>
                         <p className="text-[11px] text-slate-400">Estudiante</p>
                       </div>
 
                       <div className="text-right shrink-0">
-                        <span className="text-sm font-extrabold text-blue-600">
+                        <span className="text-sm font-extrabold text-info-main">
                           {user?.Exp ?? 0}
                         </span>
                         <span className="text-[10px] font-bold text-slate-400 ml-0.5">XP</span>
@@ -498,7 +501,7 @@ export default function CampusDashboard() {
             )}
 
             {/* Ver Todos Link */}
-            <div className="flex gap-2 items-center justify-center py-2 mt-1 border-t border-slate-50 hover:text-blue-600 transition-colors duration-200 cursor-pointer text-slate-500">
+            <div className="flex gap-2 items-center justify-center py-2 mt-1 border-t border-slate-50 hover:text-info-main transition-colors duration-200 cursor-pointer text-slate-500">
               <span className="text-xs font-bold">Ver Todos</span>
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5">
                 <path fillRule="evenodd" d="M12.97 3.97a.75.75 0 0 1 1.06 0l7.5 7.5a.75.75 0 0 1 0 1.06l-7.5 7.5a.75.75 0 1 1-1.06-1.06l6.22-6.22H3a.75.75 0 0 1 0-1.5h16.19l-6.22-6.22a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />

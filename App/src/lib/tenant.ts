@@ -11,6 +11,11 @@ export interface Workspace {
   banner?: {
     url: string;
   };
+  logoCompacto?: {
+    url: string;
+  };
+  colorAcento?: string | null;
+  colorPrincipal?: string | null;
 }
 
 
@@ -54,6 +59,9 @@ export async function fetchWorkspaceBySlug(slug: string): Promise<Workspace | nu
         slug: ws.slug,
         logo: ws.logo ? { url: `${backendUrl()}${ws.logo.url}` } : undefined,
         banner: ws.banner ? { url: `${backendUrl()}${ws.banner.url}` } : undefined,
+        logoCompacto: ws.logoCompacto ? { url: `${backendUrl()}${ws.logoCompacto.url}` } : undefined,
+        colorAcento: ws.colorAcento ?? null,
+        colorPrincipal: ws.colorPrincipal ?? null,
       };
     }
     return null;

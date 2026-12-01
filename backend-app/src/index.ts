@@ -1,6 +1,7 @@
 import { Core } from '@strapi/strapi';
 import { enforceSecurity } from './security/permissions';
 import { ensureRoles } from './security/roles';
+import { ensureUserWorkspaceLinks } from './security/workspace-links';
 import { migrateProgressToDocumentIds } from './migrations/progress-document-ids';
 import { ensureAiAssistRole, syncLinkedAdmins, watchCampusUsers } from './ai-assist/linked-admin';
 
@@ -12,6 +13,8 @@ export default {
     await ensureRoles(strapi);
     await enforceSecurity(strapi);
     await migrateProgressToDocumentIds(strapi);
+    // Before anything publishes a workspace: users linked only to its published version would lose it.
+    await ensureUserWorkspaceLinks(strapi);
     await ensureAiAssistRole(strapi);
     await syncLinkedAdmins(strapi);
     watchCampusUsers(strapi);

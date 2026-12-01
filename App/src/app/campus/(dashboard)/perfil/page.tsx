@@ -159,12 +159,12 @@ export default function ProfilePage() {
         <div className="lg:col-span-4 space-y-6">
           <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm flex flex-col items-center text-center relative overflow-hidden">
             {/* Top decorative gradient band */}
-            <div className="absolute top-0 left-0 w-full h-24 bg-gradient-to-r from-blue-500 to-indigo-600 opacity-90" />
+            <div className="absolute top-0 left-0 w-full h-24 bg-gradient-to-r from-info-main to-seidor-main opacity-90" />
 
             {/* Avatar Container */}
             <div className="relative mt-10 mb-4 z-10">
               <div className="w-24 h-24 rounded-full bg-white p-1 shadow-md">
-                <div className="w-full h-full rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center text-3xl font-extrabold shadow-inner select-none">
+                <div className="w-full h-full rounded-full bg-gradient-to-br from-info-main to-seidor-main text-white flex items-center justify-center text-3xl font-extrabold shadow-inner select-none">
                   {userInitials}
                 </div>
               </div>
@@ -203,7 +203,7 @@ export default function ProfilePage() {
                     <CaralIcon name="bolt" size={20} color="currentColor" classname="text-yellow-500 shrink-0" />
                     <span className="text-xs font-bold text-slate-600">Puntos de Experiencia</span>
                   </div>
-                  <span className="text-lg font-black text-indigo-600">{user.Exp} Exp</span>
+                  <span className="text-lg font-black text-info-main">{user.Exp} Exp</span>
                 </div>
               )}
             </div>

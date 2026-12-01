@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from 'caralstable';
 import { getSubdomain, fetchWorkspaceBySlug, Workspace } from '@/lib/tenant';
+import { WorkspaceTheme } from '@/components/WorkspaceTheme';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -47,6 +48,8 @@ export default function LoginPage() {
   return (
 
     <div className='flex h-screen w-screen'>
+      {/* Colors of the subdomain's workspace, before signing in. */}
+      <WorkspaceTheme colors={workspace} />
       <div
         className='bg-cover bg-center w-1/2 h-full'
         style={{

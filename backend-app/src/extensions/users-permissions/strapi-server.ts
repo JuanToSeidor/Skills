@@ -9,7 +9,16 @@ export default (plugin: any) => {
     // Fetch user with workspace relation, logo/banner, and started courses populated
     const userWithWorkspace = await strapi.db.query('plugin::users-permissions.user').findOne({
       where: { id: user.id },
-      populate: ['role', 'workspace', 'workspace.logo', 'workspace.banner', 'cursos', 'cursos.Miniatura', 'cursos.Mapa'],
+      populate: [
+        'role',
+        'workspace',
+        'workspace.logo',
+        'workspace.logoCompacto',
+        'workspace.banner',
+        'cursos',
+        'cursos.Miniatura',
+        'cursos.Mapa',
+      ],
     });
 
     if (!userWithWorkspace) {

@@ -743,6 +743,8 @@ export interface ApiWorkspaceWorkspace extends Struct.CollectionTypeSchema {
   };
   attributes: {
     banner: Schema.Attribute.Media<'images'>;
+    colorAcento: Schema.Attribute.String;
+    colorPrincipal: Schema.Attribute.String;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -754,6 +756,23 @@ export interface ApiWorkspaceWorkspace extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Private;
     logo: Schema.Attribute.Media<'images'>;
+    logoAlto: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 64;
+          min: 16;
+        },
+        number
+      >;
+    logoCompacto: Schema.Attribute.Media<'images'>;
+    logoCompactoAlto: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 56;
+          min: 24;
+        },
+        number
+      >;
     nombre: Schema.Attribute.String & Schema.Attribute.Required;
     publishedAt: Schema.Attribute.DateTime;
     slug: Schema.Attribute.String &

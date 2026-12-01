@@ -35,12 +35,23 @@ export interface Workspace {
   documentId: string;
   nombre: string;
   slug: string;
+  /** Extended logo (expanded sidebar, login, home). */
   logo?: {
     url: string;
   };
+  /** Square logo for the collapsed sidebar. */
+  logoCompacto?: {
+    url: string;
+  } | null;
   banner?: {
     url: string;
   };
+  /** Theme colors as #RRGGBB; null keeps the platform default. */
+  colorAcento?: string | null;
+  colorPrincipal?: string | null;
+  /** Logo heights in px in the sidebar (see lib/logoSize.ts); null keeps the default. */
+  logoAlto?: number | null;
+  logoCompactoAlto?: number | null;
 }
 
 export interface LoginResponse {
@@ -217,6 +228,38 @@ export interface WorkspaceCourse {
   habilitado: boolean;
   /** Users of the workspace who started it. */
   alumnos: number;
+}
+
+/** Branding of the admin's workspace (GET/PUT /workspace-admin/personalizacion). */
+export interface WorkspaceBranding {
+  nombre: string;
+  slug: string;
+  colorAcento: string | null;
+  colorPrincipal: string | null;
+  logoAlto: number | null;
+  logoCompactoAlto: number | null;
+  logo: { url: string; mime: string; name: string } | null;
+  logoCompacto: { url: string; mime: string; name: string } | null;
+  banner: { url: string; mime: string; name: string } | null;
+}
+
+export interface WorkspaceBrandingInput {
+  nombre: string;
+  slug: string;
+  colorAcento: string | null;
+  colorPrincipal: string | null;
+  logoAlto: number | null;
+  logoCompactoAlto: number | null;
+  /** Remove the saved image (when no new file replaces it). */
+  quitarLogo: boolean;
+  quitarLogoCompacto: boolean;
+  quitarBanner: boolean;
+}
+
+export interface WorkspaceBrandingFiles {
+  logo: File | null;
+  logoCompacto: File | null;
+  banner: File | null;
 }
 
 export interface WorkspaceUserInput {
@@ -753,6 +796,38 @@ export const strapiApi = {
     const json = await response.json().catch(() => null);
     if (!response.ok) throw new Error(json?.error?.message || 'No se pudo cambiar el curso');
     return json.data.habilitado as boolean;
+  },
+
+  /** Name, slug, colors and logos of the admin's workspace (workspace_admin only). */
+  async getWorkspaceBranding(token: string): Promise<WorkspaceBranding> {
+    const response = await fetch(`${apiUrl()}/workspace-admin/personalizacion`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    });
+    const json = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(json?.error?.message || 'No se pudo cargar la personalización');
+    return json.data as WorkspaceBranding;
+  },
+
+  /** Save and publish the branding of the admin's workspace (workspace_admin only). */
+  async updateWorkspaceBranding(
+    token: string,
+    input: WorkspaceBrandingInput,
+    files: WorkspaceBrandingFiles,
+  ): Promise<WorkspaceBranding> {
+    const form = new FormData();
+    form.append('data', JSON.stringify(input));
+    if (files.logo) form.append('logo', files.logo);
+    if (files.logoCompacto) form.append('logoCompacto', files.logoCompacto);
+    if (files.banner) form.append('banner', files.banner);
+    const response = await fetch(`${apiUrl()}/workspace-admin/personalizacion`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    const json = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(json?.error?.message || 'No se pudo guardar la personalización');
+    return json.data as WorkspaceBranding;
   },
 
   /** Every brand, for the brand admin (course_admin only). */

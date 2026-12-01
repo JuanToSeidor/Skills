@@ -1,6 +1,8 @@
 import crypto from 'crypto';
 import { ROLE_TYPES } from '../../../security/roles';
 import { loadWorkspaceAdmin } from '../../../security/workspace-admin';
+import { ensureUserWorkspaceLinks } from '../../../security/workspace-links';
+import { BrandingError, getBranding, saveBranding } from '../../../workspace-admin/branding';
 
 const USER_UID = 'plugin::users-permissions.user';
 const ROLE_UID = 'plugin::users-permissions.role';
@@ -170,8 +172,9 @@ export default {
     });
 
     try {
-      // Same workspace row as the admin (not whichever version the Document Service would pick).
       await strapi.db.query(USER_UID).update({ where: { id: created.id }, data: { workspace: admin.workspace.id } });
+      // Also the other version (draft/published) of the workspace, so publishing it keeps the user.
+      await ensureUserWorkspaceLinks(strapi, [created.id]);
     } catch (error) {
       // A user without a workspace would see the courses of no one; do not leave it behind.
       await strapi.db.query(USER_UID).delete({ where: { id: created.id } });
@@ -293,5 +296,32 @@ export default {
 
     const enabled = await enabledCourseDocIds(admin.workspace.documentId);
     ctx.body = { data: { documentId, habilitado: enabled.has(documentId) } };
+  },
+
+  /** Name, slug, colors and logos of the admin's workspace. */
+  async getBranding(ctx: any) {
+    const admin = await loadWorkspaceAdmin(ctx);
+    if (!admin) return;
+    const branding = await getBranding(strapi, admin.workspace.documentId);
+    if (!branding) return ctx.notFound('Workspace no encontrado.');
+    ctx.body = { data: branding };
+  },
+
+  /** Saves and publishes the branding of the admin's workspace (multipart: `data` + image files). */
+  async updateBranding(ctx: any) {
+    const admin = await loadWorkspaceAdmin(ctx);
+    if (!admin) return;
+    try {
+      const branding = await saveBranding(strapi, admin.workspace.documentId, ctx);
+      strapi.log.info(`[workspace-admin] User ${admin.id} updated the branding of workspace "${branding.slug}".`);
+      ctx.body = { data: branding };
+    } catch (error) {
+      if (error instanceof BrandingError) {
+        ctx.status = error.status;
+        ctx.body = { data: null, error: { status: error.status, message: error.message } };
+        return;
+      }
+      throw error;
+    }
   },
 };

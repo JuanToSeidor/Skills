@@ -103,7 +103,7 @@ export default function Coursecampus({ course, progress = 0, isAvailable = false
   return (
     <>
       <div
-        className="flex flex-col gap-0 w-full cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-lg rounded-xl overflow-hidden border border-slate-100 hover:border-blue-200/60 bg-container group"
+        className="flex flex-col gap-0 w-full cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-lg rounded-xl overflow-hidden border border-slate-100 hover:border-info-light bg-container group"
         onClick={handlePlay}
       >
         <div
@@ -130,7 +130,7 @@ export default function Coursecampus({ course, progress = 0, isAvailable = false
         </div>
 
         <div className="flex flex-col py-4 px-3.5 bg-[color:var(--container)] border-t border-slate-50">
-          <h1 className="text-xl font-bold text-slate-800 group-hover:text-blue-600 transition-colors duration-200 line-clamp-1">{course.title}</h1>
+          <h1 className="text-xl font-bold text-slate-800 group-hover:text-info-main transition-colors duration-200 line-clamp-1">{course.title}</h1>
           <p className="text-sm text-slate-500 mt-1 line-clamp-2 min-h-[40px]">{course.description}</p>
           
           {isAvailable ? (
@@ -148,11 +148,11 @@ export default function Coursecampus({ course, progress = 0, isAvailable = false
             <div className="mt-4 flex flex-col gap-1.5" onClick={(e) => e.stopPropagation()}>
               <div className="flex justify-between items-center text-xs">
                 <span className="text-slate-450 font-medium">Progreso</span>
-                <span className="text-blue-600 font-bold">{progress}%</span>
+                <span className="text-info-main font-bold">{progress}%</span>
               </div>
               <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                 <div 
-                  className="bg-blue-500 h-full rounded-full transition-all duration-500 ease-out" 
+                  className="bg-info-main h-full rounded-full transition-all duration-500 ease-out" 
                   style={{ width: `${progress}%` }} 
                 />
               </div>
@@ -183,10 +183,10 @@ export default function Coursecampus({ course, progress = 0, isAvailable = false
                 <div className="flex-1 max-w-[150px] flex flex-col gap-1">
                   <div className="flex justify-between items-center text-[10px] font-bold">
                     <span className="text-slate-450">PROGRESO</span>
-                    <span className="text-blue-600">{progress}%</span>
+                    <span className="text-info-main">{progress}%</span>
                   </div>
                   <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                    <div className="bg-blue-500 h-full rounded-full" style={{ width: `${progress}%` }} />
+                    <div className="bg-info-main h-full rounded-full" style={{ width: `${progress}%` }} />
                   </div>
                 </div>
               </div>

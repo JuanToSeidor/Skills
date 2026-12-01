@@ -35,5 +35,17 @@ export default {
       handler: 'workspace-admin.setCourseEnabled',
       config: { policies: [], middlewares: [] },
     },
+    {
+      method: 'GET',
+      path: '/workspace-admin/personalizacion',
+      handler: 'workspace-admin.getBranding',
+      config: { policies: [], middlewares: [] },
+    },
+    {
+      method: 'PUT',
+      path: '/workspace-admin/personalizacion',
+      handler: 'workspace-admin.updateBranding',
+      config: { policies: [], middlewares: [] },
+    },
   ],
 };

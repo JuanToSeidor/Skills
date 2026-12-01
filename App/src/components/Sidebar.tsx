@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { Button } from "caralstable";
 import { useAuth } from "@/context/AuthContext";
 import { adminPagesFor } from "@/lib/roles";
+import { mediaUrl } from "@/components/admin/courseDisplay";
+import { LOGO_SIZE, logoStyle } from "@/lib/logoSize";
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -24,6 +26,12 @@ export default function Sidebar() {
 
   const adminItems = adminPagesFor(user);
 
+  // Logos chosen by the workspace admin ("Personalización"), Skills' own as the default.
+  const workspace = user?.workspace;
+  const logoExtendido = workspace?.logo?.url ? mediaUrl(workspace.logo.url) : "/img/Logo.png";
+  const logoCompacto = workspace?.logoCompacto?.url ? mediaUrl(workspace.logoCompacto.url) : "/img/ico.png";
+  const logoAlt = workspace?.nombre ? `Logo ${workspace.nombre}` : "Skills Logo";
+
   const displayName = user?.nombre && user?.apellido
     ? `${user.nombre} ${user.apellido}`
     : user?.username || "Daniel Incapie";
@@ -40,13 +48,19 @@ export default function Sidebar() {
     >
       {/* Header */}
       <div className={`flex items-center w-full ${isCollapsed ? "flex-col gap-4" : "justify-between"}`}>
-        <Link href="/">
+        <Link href="/" className="flex items-center">
+          {/* Height chosen by the workspace admin; the width keeps the image's proportion. */}
           {!isCollapsed ? (
-            <img src="/img/Logo.png" alt="Skills Logo" className="h-8 object-contain" />
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logoExtendido} alt={logoAlt} style={logoStyle(LOGO_SIZE.logo, workspace?.logoAlto)} />
           ) : (
-            <div className="w-10 h-10 rounded-lg overflow-hidden">
-              <img src="/img/ico.png" width={40} height={40} alt="Skills Logo" />
-            </div>
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoCompacto}
+              alt={logoAlt}
+              className="rounded-lg"
+              style={logoStyle(LOGO_SIZE.logoCompacto, workspace?.logoCompactoAlto)}
+            />
           )}
         </Link>
         <Button

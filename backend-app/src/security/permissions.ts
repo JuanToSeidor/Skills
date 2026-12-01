@@ -120,6 +120,8 @@ const WORKSPACE_ADMIN_ACTIONS: string[] = [
   'api::workspace-admin.workspace-admin.updateUser',
   'api::workspace-admin.workspace-admin.listCourses',
   'api::workspace-admin.workspace-admin.setCourseEnabled',
+  'api::workspace-admin.workspace-admin.getBranding',
+  'api::workspace-admin.workspace-admin.updateBranding',
 ];
 
 const FORBIDDEN_PERMISSIONS: Record<string, string[]> = {
