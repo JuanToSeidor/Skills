@@ -45,6 +45,8 @@ interface Course {
   Video?: any;
   /** Rules set in the course editor's General tab. */
   reglas: CourseRules;
+  /** Brand (product) of the course, e.g. "Crestone"; null when it has none. */
+  marca: string | null;
 }
 
 // Utility to parse Strapi media URLs (handles relative paths, direct URLs, objects, arrays)
@@ -758,6 +760,7 @@ export default function CoursePlayerPage({
             Contenido: courseData.Contenido,
             Video: courseData.Video,
             reglas: resolveCourseRules(courseData.Reglas),
+            marca: courseData.marca?.Nombre || null,
           });
         }
 
@@ -1762,6 +1765,7 @@ export default function CoursePlayerPage({
           ) : activeLesson && activeGames.length > 0 && !showTheoryOverride ? (
             <UnifiedGameSession
               revealCorrectAnswer={course?.reglas.mostrarRespuestaCorrecta}
+              marca={course?.marca}
               titulo={activeLesson.Titulo}
               juegos={activeGames}
               onComplete={handleGameComplete}

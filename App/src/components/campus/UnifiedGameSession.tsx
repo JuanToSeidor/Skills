@@ -44,6 +44,8 @@ interface UnifiedGameSessionProps {
   onDeductHeart?: () => void;
   /** Course rule: after a wrong answer, show the right one before moving on. */
   revealCorrectAnswer?: boolean;
+  /** Brand of the course, named in the instructions ("…la frase sobre Crestone"). */
+  marca?: string | null;
 }
 
 interface Step {
@@ -143,6 +145,7 @@ export default function UnifiedGameSession({
   onClose,
   onDeductHeart,
   revealCorrectAnswer = false,
+  marca = null,
 }: UnifiedGameSessionProps) {
   // Session steps list and progress
   const [steps, setSteps] = useState<Step[]>([]);
@@ -675,7 +678,7 @@ export default function UnifiedGameSession({
     if (currentStep.type === "multiple-choice") {
       return (currentStep.data as Question).pregunta ?? "Selecciona la opción correcta:";
     } else if (currentStep.type === "fill-blanks") {
-      return "Completa los espacios vacíos en la frase sobre Crestone:";
+      return marca ? `Completa los espacios vacíos en la frase sobre ${marca}:` : "Completa los espacios vacíos en la frase:";
     } else if (currentStep.type === "matching") {
       return "Selecciona las parejas correspondientes. Asocia cada concepto de la izquierda con su definición de la derecha.";
     } else if (currentStep.type === "crestone-simulation") {

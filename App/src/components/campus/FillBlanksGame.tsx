@@ -19,6 +19,8 @@ interface FillBlanksGameProps {
   preguntas: Question[];
   onComplete: () => void;
   onClose?: () => void;
+  /** Brand of the course, named in the instructions; omitted when the course has none. */
+  marca?: string | null;
 }
 
 // Helper to shuffle array
@@ -63,6 +65,7 @@ export default function FillBlanksGame({
   preguntas,
   onComplete,
   onClose,
+  marca = null,
 }: FillBlanksGameProps) {
   // Game iteration states
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -396,7 +399,7 @@ export default function FillBlanksGame({
             <div className="absolute top-[-2px] left-[-10px] w-0 h-0 border-t-[11px] border-t-slate-200 border-r-[11px] border-r-transparent border-l-[11px] border-l-transparent transform -scale-x-100 z-[-1]" />
             <span className="text-xs font-bold text-sky-600 uppercase tracking-wider block mb-1">Tim Skills</span>
             <p className="text-neutral-800 font-semibold text-base md:text-lg leading-relaxed">
-              Completa los espacios vacíos en la frase sobre Crestone:
+              {marca ? `Completa los espacios vacíos en la frase sobre ${marca}:` : "Completa los espacios vacíos en la frase:"}
             </p>
           </div>
         </div>
