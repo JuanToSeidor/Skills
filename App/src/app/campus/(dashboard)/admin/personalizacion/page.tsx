@@ -11,7 +11,7 @@ import { useUnsavedChangesGuard } from "@/components/admin/useUnsavedChangesGuar
 import { useAuth } from "@/context/AuthContext";
 import { strapiApi, type WorkspaceBranding } from "@/lib/api";
 import { ROLES } from "@/lib/roles";
-import { getSubdomain } from "@/lib/tenant";
+import { workspaceAddress } from "@/lib/tenant";
 import { DEFAULT_ACCENT, DEFAULT_PRIMARY, isHexColor, readableOnWhiteText, themeVariables } from "@/lib/theme";
 import { LOGO_SIZE, clampHeight, logoStyle, maxHeightFor, type LogoSizeSpec } from "@/lib/logoSize";
 
@@ -67,12 +67,9 @@ function isDirty(values: FormValues, saved: FormValues | null) {
   );
 }
 
-/** Domain the workspaces hang from: the current host without the workspace subdomain. */
-function baseDomain() {
-  if (typeof window === "undefined") return "";
-  const host = window.location.host;
-  const sub = getSubdomain();
-  return sub && host.startsWith(`${sub}.`) ? host.slice(sub.length + 1) : host;
+/** Address prefix the slug is appended to, e.g. "https://skills.example.com/w/". */
+function addressPrefix() {
+  return workspaceAddress("").replace(/^https?:\/\//, "");
 }
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
@@ -402,7 +399,7 @@ export default function AdminPersonalizacionPage() {
     if (slugChanged) {
       const ok = await confirm({
         title: "¿Cambiar la dirección del workspace?",
-        description: `Tu equipo pasará a entrar por ${slug}.${baseDomain()}. Quienes usen la dirección anterior (${saved.slug}.${baseDomain()}) no podrán iniciar sesión hasta usar la nueva. Las sesiones abiertas siguen funcionando.`,
+        description: `Tu equipo pasará a entrar por ${addressPrefix()}${slug}. Quienes usen la dirección anterior (${addressPrefix()}${saved.slug}) no podrán iniciar sesión hasta usar la nueva. Las sesiones abiertas siguen funcionando.`,
         confirmText: "Cambiar dirección",
         tone: "warning",
       });
@@ -437,14 +434,13 @@ export default function AdminPersonalizacionPage() {
       // The sidebar logos and the page colors come from the user's workspace.
       await reloadUser();
 
-      const onOldAddress = slugChanged && getSubdomain() === saved.slug;
-      const newUrl = `${window.location.protocol}//${branding.slug}.${baseDomain()}/login`;
+      const newUrl = workspaceAddress(branding.slug);
       setNotice(
-        onOldAddress ? (
+        slugChanged ? (
           <>
             Cambios guardados. La nueva dirección del workspace es{" "}
             <a href={newUrl} className="font-semibold underline">
-              {branding.slug}.{baseDomain()}
+              {addressPrefix()}{branding.slug}
             </a>
             .
           </>
@@ -510,6 +506,9 @@ export default function AdminPersonalizacionPage() {
                 </Field>
                 <Field label="Dirección (slug)" htmlFor={ids.slug}>
                   <div className="flex items-center gap-0">
+                    <span className="max-w-[60%] truncate whitespace-nowrap rounded-l-md border border-r-0 border-neutral-800 bg-neutral-500 px-3 py-2 font-mono text-sm text-neutral-800">
+                      {addressPrefix()}
+                    </span>
                     <input
                       id={ids.slug}
                       type="text"
@@ -518,14 +517,11 @@ export default function AdminPersonalizacionPage() {
                       disabled={isSaving}
                       spellCheck={false}
                       onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
-                      className={`${FIELD} rounded-r-none px-3 py-2 font-mono`}
+                      className={`${FIELD} min-w-0 rounded-l-none px-3 py-2 font-mono`}
                     />
-                    <span className="whitespace-nowrap rounded-r-md border border-l-0 border-neutral-800 bg-neutral-500 px-3 py-2 font-mono text-sm text-neutral-800">
-                      .{baseDomain()}
-                    </span>
                   </div>
                   <p className="text-xs text-neutral-800">
-                    Es el subdominio por el que tu equipo entra al campus. Si lo cambias, la dirección anterior deja de servir para iniciar sesión.
+                    Es la dirección por la que tu equipo entra al campus: compártela con ellos. Si la cambias, la anterior deja de servir para iniciar sesión.
                   </p>
                 </Field>
               </Section>

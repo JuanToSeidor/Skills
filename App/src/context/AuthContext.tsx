@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { strapiApi, User } from '@/lib/api';
-import { getSubdomain } from '@/lib/tenant';
+import { getWorkspaceSlug, loginPath, rememberWorkspace } from '@/lib/tenant';
 
 interface AuthContextType {
   isLoggedIn: boolean;
@@ -70,14 +70,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Fetch the full user profile (with populated workspace details)
       const userProfile = await strapiApi.getCurrentUser(response.jwt);
       
-      // Check subdomain restriction
-      const currentSubdomain = getSubdomain();
-      if (currentSubdomain) {
-        const userWorkspaceSlug = userProfile.workspace?.slug;
-        if (userWorkspaceSlug !== currentSubdomain) {
-          throw new Error(`Este usuario no pertenece al workspace de '${currentSubdomain}'`);
-        }
+      // Signing in from a workspace's address (/w/<slug>) only admits its members.
+      const currentWorkspace = getWorkspaceSlug();
+      const userWorkspaceSlug = userProfile.workspace?.slug ?? null;
+      if (currentWorkspace && userWorkspaceSlug !== currentWorkspace) {
+        throw new Error(`Este usuario no pertenece al workspace de '${currentWorkspace}'`);
       }
+      // Logout and expired sessions return to the user's workspace login.
+      rememberWorkspace(userWorkspaceSlug);
 
       setToken(response.jwt);
       setUser(userProfile);
@@ -102,7 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     localStorage.removeItem('strapiToken');
     localStorage.removeItem('strapiUser');
-    window.location.href = '/';
+    window.location.href = loginPath();
   };
 
   // XP is computed by the server; this only mirrors the value it returned.

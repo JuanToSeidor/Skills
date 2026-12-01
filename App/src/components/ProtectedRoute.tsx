@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { ForcePasswordChange } from '@/components/ForcePasswordChange';
 import { WorkspaceTheme } from '@/components/WorkspaceTheme';
+import { loginPath } from '@/lib/tenant';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -16,7 +17,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   useEffect(() => {
     if (!isLoading && !isLoggedIn) {
-      router.push('/login');
+      router.push(loginPath());
     }
   }, [isLoggedIn, isLoading, router]);
 

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from 'caralstable';
-import { getSubdomain, fetchWorkspaceBySlug, Workspace } from '@/lib/tenant';
+import { getWorkspaceSlug, fetchWorkspaceBySlug, Workspace } from '@/lib/tenant';
 import { WorkspaceTheme } from '@/components/WorkspaceTheme';
 
 export default function LoginPage() {
@@ -18,9 +18,10 @@ export default function LoginPage() {
 
   useEffect(() => {
     const loadWorkspace = async () => {
-      const subdomain = getSubdomain();
-      if (subdomain) {
-        const ws = await fetchWorkspaceBySlug(subdomain);
+      // /w/<slug> (or the workspace subdomain) shows that workspace's branding.
+      const slug = getWorkspaceSlug();
+      if (slug) {
+        const ws = await fetchWorkspaceBySlug(slug);
         if (ws) {
           setWorkspace(ws);
         }
@@ -48,7 +49,7 @@ export default function LoginPage() {
   return (
 
     <div className='flex h-screen w-screen'>
-      {/* Colors of the subdomain's workspace, before signing in. */}
+      {/* Colors of the workspace being signed into, before signing in. */}
       <WorkspaceTheme colors={workspace} />
       <div
         className='bg-cover bg-center w-1/2 h-full'

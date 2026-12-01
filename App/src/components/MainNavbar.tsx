@@ -36,7 +36,7 @@ export const MainNavbar = () => {
     }
   };
 
-  if (pathname === "/login") return null;
+  if (pathname === "/login" || pathname?.startsWith("/w/")) return null;
 
   const navItems = [
     { label: "Inicio", path: "/", icon: "house" },
