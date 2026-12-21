@@ -146,6 +146,10 @@ export interface AdminCourse {
   /** Same meaning as in the Strapi admin. */
   status: 'draft' | 'published' | 'modified';
   updatedAt: string;
+  /** Top-level lessons (modules) of the course. */
+  modulos: number;
+  /** Lessons inside the modules (submodules). */
+  lecciones: number;
 }
 
 export interface Marca {
@@ -1023,7 +1027,8 @@ export const strapiApi = {
   },
 
   // Start / assign a course to the user
-  async startCourse(token: string, courseId: number): Promise<{ success: boolean }> {
+  /** `courseId`: the documentId (preferred: the same for draft and published) or the numeric id. */
+  async startCourse(token: string, courseId: number | string): Promise<{ success: boolean }> {
     const response = await fetch(`${apiUrl()}/ranking/start-course`, {
       method: 'POST',
       headers: {

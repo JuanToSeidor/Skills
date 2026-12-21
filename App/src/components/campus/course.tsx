@@ -22,9 +22,24 @@ interface CoursecampusProps {
   progress?: number;
   isAvailable?: boolean;
   onStartCourse?: () => void;
+  /** Lessons of the course (modules and submodules); left out while unknown. */
+  lessonCount?: number;
+  /** Never published (course admins only): opens in preview instead of starting. */
+  isDraft?: boolean;
 }
 
-export default function Coursecampus({ course, progress = 0, isAvailable = false, onStartCourse }: CoursecampusProps) {
+/** "1 lección", "12 lecciones". */
+const lessonsLabel = (count: number) => `${count} ${count === 1 ? "lección" : "lecciones"}`;
+
+function BookIcon({ className }: { className: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className={className} aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+    </svg>
+  );
+}
+
+export default function Coursecampus({ course, progress = 0, isAvailable = false, onStartCourse, lessonCount, isDraft = false }: CoursecampusProps) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [lessons, setLessons] = useState<any[]>([]);
   const [completedLessons, setCompletedLessons] = useState<string[]>([]);
@@ -89,6 +104,11 @@ export default function Coursecampus({ course, progress = 0, isAvailable = false
 
   const handlePlay = (e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    if (isDraft) {
+      // Not published yet: it cannot be started, only explored in the admin preview.
+      window.open(`/campus/curso/${course.id}?preview=1`, "_blank", "noopener");
+      return;
+    }
     if (isAvailable) {
       if (onStartCourse) onStartCourse();
       return;
@@ -115,6 +135,9 @@ export default function Coursecampus({ course, progress = 0, isAvailable = false
             backgroundPosition: "center",
           }}
         >
+          {isDraft && (
+            <span className="self-start rounded-md bg-amber-400 px-2 py-1 text-xs font-bold text-amber-950 shadow-sm">Borrador</span>
+          )}
           {!isAvailable && (
             <Button
               variant="ghost"
@@ -133,15 +156,21 @@ export default function Coursecampus({ course, progress = 0, isAvailable = false
         <div className="flex flex-col py-4 px-3.5 bg-[color:var(--container)] border-t border-slate-50">
           <h1 className="text-xl font-bold text-slate-800 group-hover:text-info-main transition-colors duration-200 line-clamp-1">{course.title}</h1>
           <p className="text-sm text-slate-500 mt-1 line-clamp-2 min-h-[40px]">{course.description}</p>
+          {lessonCount !== undefined && (
+            <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+              <BookIcon className="w-4 h-4 text-info-main" />
+              <span>{lessonsLabel(lessonCount)}</span>
+            </div>
+          )}
           
           {isAvailable ? (
             <div className="mt-4" onClick={(e) => e.stopPropagation()}>
               <Button 
                 variant="info" 
                 className="w-full font-bold text-sm py-2" 
-                onClick={() => onStartCourse && onStartCourse()}
+                onClick={() => (isDraft ? handlePlay() : onStartCourse && onStartCourse())}
               >
-                Empezar
+                {isDraft ? "Ver en preview" : "Empezar"}
               </Button>
             </div>
           ) : (
@@ -180,6 +209,12 @@ export default function Coursecampus({ course, progress = 0, isAvailable = false
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                   </svg>
                   <span className="text-xs font-bold text-slate-700">{course.duration ?? "3h 45m"}</span>
+                  {lessonCount !== undefined && (
+                    <>
+                      <BookIcon className="ml-2 w-4 h-4 text-info-main" />
+                      <span className="text-xs font-bold text-slate-700">{lessonsLabel(lessonCount)}</span>
+                    </>
+                  )}
                 </div>
                 <div className="flex-1 max-w-[150px] flex flex-col gap-1">
                   <div className="flex justify-between items-center text-[10px] font-bold">

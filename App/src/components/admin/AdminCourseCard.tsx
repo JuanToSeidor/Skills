@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { AdminCourse } from "@/lib/api";
-import { CourseStatusChip, mediaUrl } from "./courseDisplay";
+import { CourseStatusChip, LessonCount, mediaUrl } from "./courseDisplay";
 
 /** Course card for the campus course admin. Same look as the student card, without progress. Opens the editor. */
 export function AdminCourseCard({ course, href }: { course: AdminCourse; href: string }) {
@@ -34,6 +34,7 @@ export function AdminCourseCard({ course, href }: { course: AdminCourse; href: s
           {course.titulo || "Sin título"}
         </h3>
         <p className="text-sm text-neutral-800 line-clamp-2 min-h-[40px]">{course.descripcionCorta || "Sin descripción"}</p>
+        <LessonCount course={course} />
       </div>
     </Link>
   );

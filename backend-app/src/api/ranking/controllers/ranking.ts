@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { BOLTS_PER_LESSON, XP_PER_LESSON, boltsOf } from '../../../game/economy';
-import { courseScopeFilter, getUserWorkspaceDocId } from '../../../security/scope';
+import { courseScopeFilter, getUserScope, getUserWorkspaceDocId, type UserScope } from '../../../security/scope';
 import { withUserLock } from '../../../security/user-lock';
 
 const USER_UID = 'plugin::users-permissions.user';
@@ -66,8 +66,7 @@ function parseStudyTime(input: unknown): Record<string, number> | null {
 /** Published lessons, among `lessonIds`, that belong to a course the user started and can see. */
 async function filterAllowedLessons(
   strapi: any,
-  userId: number,
-  workspaceDocId: string | null,
+  scope: UserScope,
   startedCourseDocIds: string[],
   lessonIds: string[]
 ): Promise<Set<string>> {
@@ -80,7 +79,7 @@ async function filterAllowedLessons(
       documentId: { $in: lessonIds },
       cursos: {
         documentId: { $in: startedCourseDocIds },
-        ...courseScopeFilter(userId, workspaceDocId),
+        ...courseScopeFilter(scope),
       },
     },
     limit: lessonIds.length,
@@ -92,7 +91,7 @@ async function filterAllowedLessons(
 async function issueCertificates(
   strapi: any,
   dbUser: any,
-  workspaceDocId: string | null,
+  scope: UserScope,
   completedLessons: string[]
 ) {
   const startedCourseDocIds: string[] = [...new Set<string>((dbUser.cursos || []).map((c: any) => c.documentId))];
@@ -102,7 +101,7 @@ async function issueCertificates(
   const courses = await strapi.documents(COURSE_UID).findMany({
     status: 'published',
     fields: ['Titulo'],
-    filters: { documentId: { $in: startedCourseDocIds }, ...courseScopeFilter(dbUser.id, workspaceDocId) },
+    filters: { documentId: { $in: startedCourseDocIds }, ...courseScopeFilter(scope) },
     populate: { marca: { fields: ['Nombre'] } },
   });
 
@@ -233,7 +232,7 @@ export default {
         });
         if (!dbUser) return null;
 
-        const workspaceDocId = await getUserWorkspaceDocId(strapi, user.id);
+        const scope = await getUserScope(strapi, user.id);
         const updateData: Record<string, unknown> = {};
         let expGained = 0;
         let boltsGained = 0;
@@ -244,7 +243,7 @@ export default {
           const stored = new Set(finalLessons);
           const added = requestedLessons.filter((id) => !stored.has(id));
           const startedCourseDocIds = (dbUser.cursos || []).map((c: any) => c.documentId);
-          const allowed = await filterAllowedLessons(strapi, user.id, workspaceDocId, startedCourseDocIds, added);
+          const allowed = await filterAllowedLessons(strapi, scope, startedCourseDocIds, added);
 
           const rejected = added.filter((id) => !allowed.has(id));
           if (rejected.length > 0) {
@@ -285,7 +284,7 @@ export default {
 
         // Only new completions can finish a course.
         if (hasNewLessons) {
-          await issueCertificates(strapi, dbUser, workspaceDocId, finalLessons);
+          await issueCertificates(strapi, dbUser, scope, finalLessons);
         }
 
         return {
@@ -324,11 +323,11 @@ export default {
 
     try {
       const result = await withUserLock(user.id, async () => {
-        const workspaceDocId = await getUserWorkspaceDocId(strapi, user.id);
+        const scope = await getUserScope(strapi, user.id);
         const course = await strapi.documents(COURSE_UID).findFirst({
           status: 'published',
           fields: ['documentId'],
-          filters: { documentId: courseId, ...courseScopeFilter(user.id, workspaceDocId) },
+          filters: { documentId: courseId, ...courseScopeFilter(scope) },
         });
         if (!course) return null;
 
@@ -393,7 +392,7 @@ export default {
     }
 
     try {
-      const workspaceDocId = await getUserWorkspaceDocId(strapi, user.id);
+      const scope = await getUserScope(strapi, user.id);
 
       // The course must be published and assigned to the user's workspace.
       const course = await strapi.documents(COURSE_UID).findFirst({
@@ -401,7 +400,7 @@ export default {
         fields: ['documentId'],
         filters: {
           ...(isDocumentId ? { documentId: courseId } : { id: courseId }),
-          ...courseScopeFilter(user.id, workspaceDocId),
+          ...courseScopeFilter(scope),
         },
       });
 

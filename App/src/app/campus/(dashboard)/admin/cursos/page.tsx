@@ -6,7 +6,7 @@ import { Button, Table, type Column } from "caralstable";
 import { RoleGuard } from "@/components/RoleGuard";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
 import { AdminCourseCard } from "@/components/admin/AdminCourseCard";
-import { CourseStatusChip, mediaUrl } from "@/components/admin/courseDisplay";
+import { CourseStatusChip, LessonCount, mediaUrl } from "@/components/admin/courseDisplay";
 import { useAuth } from "@/context/AuthContext";
 import { strapiApi, type AdminCourse } from "@/lib/api";
 import { ROLES } from "@/lib/roles";
@@ -72,6 +72,12 @@ const buildColumns = ({ busyId, onToggleVisibility, onDelete }: CourseActions): 
         {course.descripcionCorta || "-"}
       </span>
     ),
+  },
+  {
+    key: "lecciones",
+    header: "Lecciones",
+    width: "130px",
+    render: (course) => <LessonCount course={course} />,
   },
   {
     key: "status",

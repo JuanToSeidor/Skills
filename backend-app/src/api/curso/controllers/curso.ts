@@ -6,7 +6,7 @@
  */
 
 import { factories } from '@strapi/strapi';
-import { andFilters, courseScopeFilter, getUserWorkspaceDocId } from '../../../security/scope';
+import { andFilters, courseScopeFilter, getUserScope } from '../../../security/scope';
 import { ROLE_TYPES } from '../../../security/roles';
 import { canPreviewDrafts } from '../../../security/preview';
 import { JUEGO_POPULATE, LESSON_TYPES, lessonType, toAdminGame, toDynamicZone, type LessonType } from '../../../course-admin/lesson-games';
@@ -31,16 +31,30 @@ export default factories.createCoreController(UID, ({ strapi }) => ({
 
     await this.validateQuery(ctx);
     const sanitizedQuery: any = await this.sanitizeQuery(ctx);
-    const workspaceDocId = await getUserWorkspaceDocId(strapi, user.id);
+    const scope = await getUserScope(strapi, user.id);
+    // Course admins may list the drafts (every course, published or not) with ?status=draft.
+    const drafts = await canPreviewDrafts(strapi, ctx, user);
 
     const { results, pagination } = await strapi.service(UID).find({
       ...sanitizedQuery,
-      status: 'published',
-      filters: andFilters(sanitizedQuery.filters, courseScopeFilter(user.id, workspaceDocId)),
+      status: drafts ? 'draft' : 'published',
+      filters: andFilters(sanitizedQuery.filters, courseScopeFilter(scope)),
     });
 
     const sanitizedResults: any = await this.sanitizeOutput(results, ctx);
-    return this.transformResponse((sanitizedResults || []).map(stripHidden), { pagination });
+    let data = (sanitizedResults || []).map(stripHidden);
+    if (drafts) {
+      // Tell apart never published courses (opened in preview) from published ones.
+      const published = await strapi.documents(UID).findMany({
+        status: 'published',
+        fields: ['updatedAt'],
+        filters: { documentId: { $in: data.map((c: any) => c.documentId) } },
+        limit: -1,
+      } as any);
+      const publishedByDocId = new Map<string, any>(published.map((p: any) => [p.documentId, p]));
+      data = data.map((c: any) => ({ ...c, estadoPublicacion: courseStatus(c, publishedByDocId.get(c.documentId)) }));
+    }
+    return this.transformResponse(data, { pagination });
   },
 
   async findOne(ctx) {
@@ -49,14 +63,14 @@ export default factories.createCoreController(UID, ({ strapi }) => ({
 
     await this.validateQuery(ctx);
     const sanitizedQuery: any = await this.sanitizeQuery(ctx);
-    const workspaceDocId = await getUserWorkspaceDocId(strapi, user.id);
+    const scope = await getUserScope(strapi, user.id);
 
     // Course editor preview: a course admin reads the saved draft of any course.
     const preview = await canPreviewDrafts(strapi, ctx, user);
     const entity = await strapi.documents(UID).findFirst({
       ...sanitizedQuery,
       status: preview ? 'draft' : 'published',
-      filters: preview ? { documentId: ctx.params.id } : { documentId: ctx.params.id, ...courseScopeFilter(user.id, workspaceDocId) },
+      filters: preview ? { documentId: ctx.params.id } : { documentId: ctx.params.id, ...courseScopeFilter(scope) },
     });
     if (!entity) return ctx.notFound();
 
@@ -75,7 +89,7 @@ export default factories.createCoreController(UID, ({ strapi }) => ({
     if (!(await isCourseAdmin(strapi, user))) return ctx.forbidden();
 
     const fields = ['Titulo', 'DescripcionCorta', 'updatedAt', 'publishedAt'] as any;
-    const [drafts, published] = await Promise.all([
+    const [drafts, published, lessons] = await Promise.all([
       strapi.documents(UID).findMany({
         status: 'draft',
         fields,
@@ -84,9 +98,26 @@ export default factories.createCoreController(UID, ({ strapi }) => ({
         limit: -1,
       } as any),
       strapi.documents(UID).findMany({ status: 'published', fields: ['updatedAt'] as any, limit: -1 } as any),
+      // Draft lessons (the latest edits), to count modules and lessons per course.
+      strapi.documents(LESSON_UID).findMany({
+        status: 'draft',
+        fields: ['documentId'] as any,
+        populate: { cursos: { fields: ['documentId'] }, leccione: { fields: ['documentId'] } } as any,
+        limit: -1,
+      } as any),
     ]);
 
     const publishedByDocId = new Map<string, any>(published.map((p: any) => [p.documentId, p]));
+    // Per course: modules (top-level lessons) and lessons (the submodules inside them).
+    const counts = new Map<string, { modulos: number; lecciones: number }>();
+    for (const lesson of lessons as any[]) {
+      const course = Array.isArray(lesson.cursos) ? lesson.cursos[0] : lesson.cursos;
+      if (!course?.documentId) continue;
+      const count = counts.get(course.documentId) ?? { modulos: 0, lecciones: 0 };
+      if (lesson.leccione) count.lecciones += 1;
+      else count.modulos += 1;
+      counts.set(course.documentId, count);
+    }
 
     const data = drafts.map((draft: any) => {
       const thumb = Array.isArray(draft.Miniatura) ? draft.Miniatura[0] : draft.Miniatura;
@@ -104,6 +135,7 @@ export default factories.createCoreController(UID, ({ strapi }) => ({
           : null,
         status: courseStatus(draft, publishedByDocId.get(draft.documentId)),
         updatedAt: draft.updatedAt,
+        ...(counts.get(draft.documentId) ?? { modulos: 0, lecciones: 0 }),
       };
     });
 

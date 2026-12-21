@@ -6,7 +6,7 @@
  */
 
 import { factories } from '@strapi/strapi';
-import { andFilters, getUserWorkspaceDocId, lessonScopeFilter } from '../../../security/scope';
+import { andFilters, getUserScope, lessonScopeFilter } from '../../../security/scope';
 import { canPreviewDrafts } from '../../../security/preview';
 
 const UID = 'api::leccion.leccion';
@@ -18,14 +18,14 @@ export default factories.createCoreController(UID, ({ strapi }) => ({
 
     await this.validateQuery(ctx);
     const sanitizedQuery: any = await this.sanitizeQuery(ctx);
-    const workspaceDocId = await getUserWorkspaceDocId(strapi, user.id);
+    const scope = await getUserScope(strapi, user.id);
     // Course editor preview: a course admin reads the saved drafts of any course.
     const preview = await canPreviewDrafts(strapi, ctx, user);
 
     const { results, pagination } = await strapi.service(UID).find({
       ...sanitizedQuery,
       status: preview ? 'draft' : 'published',
-      filters: preview ? sanitizedQuery.filters : andFilters(sanitizedQuery.filters, lessonScopeFilter(user.id, workspaceDocId)),
+      filters: preview ? sanitizedQuery.filters : andFilters(sanitizedQuery.filters, lessonScopeFilter(scope)),
     });
 
     const sanitizedResults = await this.sanitizeOutput(results, ctx);
@@ -38,14 +38,14 @@ export default factories.createCoreController(UID, ({ strapi }) => ({
 
     await this.validateQuery(ctx);
     const sanitizedQuery: any = await this.sanitizeQuery(ctx);
-    const workspaceDocId = await getUserWorkspaceDocId(strapi, user.id);
+    const scope = await getUserScope(strapi, user.id);
     // Course editor preview: a course admin reads the saved drafts of any course.
     const preview = await canPreviewDrafts(strapi, ctx, user);
 
     const entity = await strapi.documents(UID).findFirst({
       ...sanitizedQuery,
       status: preview ? 'draft' : 'published',
-      filters: preview ? { documentId: ctx.params.id } : { documentId: ctx.params.id, ...lessonScopeFilter(user.id, workspaceDocId) },
+      filters: preview ? { documentId: ctx.params.id } : { documentId: ctx.params.id, ...lessonScopeFilter(scope) },
     });
     if (!entity) return ctx.notFound();
 

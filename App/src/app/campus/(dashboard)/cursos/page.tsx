@@ -6,6 +6,8 @@ import { Button, Chip } from "caralstable";
 import Coursecampus from "@/components/campus/course";
 import { useAuth } from "@/context/AuthContext";
 import { strapiApi } from "@/lib/api";
+import { fetchAllPages } from "@/lib/fetchAllPages";
+import { hasRole, ROLES } from "@/lib/roles";
 import { mergeProgress, readCompletedLessons, readStudyTime, writeCompletedLessons, writeStudyTime } from "@/lib/progress";
 
 interface Course {
@@ -14,11 +16,15 @@ interface Course {
   description: string;
   backgroundImage: string;
   duration?: string;
+  /** Course admins only (they list drafts): "draft" = never published, opened in preview. */
+  estado?: "draft" | "published" | "modified";
 }
 
 export default function CursosPage() {
   const { user, token, reloadUser } = useAuth();
   const baseBackendUrl = backendUrl();
+  // Course admins see every course, of every workspace, drafts included (opened in preview).
+  const isCourseAdmin = hasRole(user, [ROLES.courseAdmin]);
 
   interface CourseWithNumeric extends Course {
     numericId: number;
@@ -61,15 +67,16 @@ export default function CursosPage() {
         setProgressData(finalProgress);
 
         // 2. Fetch all lessons map for progress calculations
-        const lessonsRes = await fetch(`${baseUrl}/api/lecciones?populate=cursos&pagination[limit]=1000`, {
+        // Every page: Strapi caps a page at 100 lessons, fewer than all courses together.
+        const draftParam = isCourseAdmin ? "&status=draft" : "";
+        const lessonItems = await fetchAllPages<any>(`${baseUrl}/api/lecciones?populate=cursos&fields[0]=documentId${draftParam}`, {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store"
-        });
-        if (lessonsRes.ok) {
-          const json = await lessonsRes.json();
+        }).catch(() => null);
+        if (lessonItems) {
           const map: Record<string, string[]> = {};
 
-          (json.data || []).forEach((lesson: any) => {
+          lessonItems.forEach((lesson: any) => {
             const courseDocId = lesson.cursos?.documentId;
             if (courseDocId) {
               if (!map[courseDocId]) {
@@ -82,15 +89,13 @@ export default function CursosPage() {
         }
 
         // 3. Fetch courses. The backend scopes them to the user's workspace
-        //    (or to the user's own courses when they have no workspace).
-        const requestUrl = `${baseUrl}/api/cursos?populate=*`;
-        const coursesRes = await fetch(requestUrl, {
+        //    (or to the user's own courses when they have no workspace); course admins get all.
+        const courseItems = await fetchAllPages<any>(`${baseUrl}/api/cursos?populate=*${draftParam}`, {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store"
-        });
-        if (coursesRes.ok) {
-          const json = await coursesRes.json();
-          const mapped = (json.data || []).map((item: any) => {
+        }).catch(() => null);
+        if (courseItems) {
+          const mapped = courseItems.map((item: any) => {
             const miniatura = item.Miniatura;
             const imgUrl = Array.isArray(miniatura)
               ? miniatura[0]?.url ?? ""
@@ -111,6 +116,7 @@ export default function CursosPage() {
               mapUrl: fullMapaUrl,
               duration: item.duration,
               numericId: item.id,
+              estado: item.estadoPublicacion,
             };
           });
           setCourses(mapped);
@@ -124,7 +130,7 @@ export default function CursosPage() {
     };
 
     fetchData();
-  }, [token, user?.id]);
+  }, [token, user?.id, isCourseAdmin]);
 
   const getCourseProgress = (courseDocId: string) => {
     const courseLessonIds = lessonsMap[courseDocId] || [];
@@ -147,7 +153,7 @@ export default function CursosPage() {
     return courses.filter(course => !userCourseDocIds.includes(course.id));
   }, [courses, user?.cursos]);
 
-  const handleStartCourse = async (courseId: number) => {
+  const handleStartCourse = async (courseId: string) => {
     if (!token) return;
     try {
       await strapiApi.startCourse(token, courseId);
@@ -168,7 +174,7 @@ export default function CursosPage() {
         <div className="flex gap-3">
           <Button variant="ghost" iconName="search" isIconButton className="border-neutral-500 h-11 w-11 shadow-sm" />
           <Button variant="ghost" iconName="bell" isIconButton className="border-neutral-500 h-11 w-11 shadow-sm" />
-          <Button variant="ghost" className="border-neutral-500 h-11 shadow-sm gap-2">
+          <Button variant="ghost" className="border-neutral-800 h-11 shadow-sm gap-2">
             <span className="text-info-main font-bold">{user?.Exp ?? 0}</span>
             <Chip hasBorder label="XP" justIcon iconName="bolt" variant="warning" />
           </Button>
@@ -216,7 +222,7 @@ export default function CursosPage() {
             {startedCourses.map((course) => {
               const progressVal = getCourseProgress(course.id);
               return (
-                <Coursecampus key={course.id} course={course} progress={progressVal} />
+                <Coursecampus key={course.id} course={course} progress={progressVal} lessonCount={lessonsMap[course.id]?.length} />
               );
             })}
           </div>
@@ -225,7 +231,14 @@ export default function CursosPage() {
 
       {/* Available Courses Section */}
       <div className="flex flex-col gap-6 mt-4">
-        <h3 className="text-neutral-800 text-xl font-medium">Cursos disponibles</h3>
+        <div className="flex flex-col gap-1">
+          <h3 className="text-neutral-800 text-xl font-medium">Cursos disponibles</h3>
+          {isCourseAdmin && (
+            <p className="text-sm text-neutral-800">
+              Como administrador de cursos ves todos los cursos de la plataforma. Los borradores se abren en modo preview.
+            </p>
+          )}
+        </div>
 
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
@@ -255,9 +268,11 @@ export default function CursosPage() {
                 <Coursecampus 
                   key={course.id} 
                   course={course} 
-                  progress={progressVal} 
+                  progress={progressVal}
+                  lessonCount={lessonsMap[course.id]?.length}
                   isAvailable={true}
-                  onStartCourse={() => handleStartCourse(course.numericId)}
+                  isDraft={course.estado === "draft"}
+                  onStartCourse={() => handleStartCourse(course.id)}
                 />
               );
             })}

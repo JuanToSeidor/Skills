@@ -13,7 +13,7 @@ import {
   boltsOf,
   todayUtc,
 } from '../../../game/economy';
-import { getUserWorkspaceDocId, lessonScopeFilter } from '../../../security/scope';
+import { getUserScope, lessonScopeFilter } from '../../../security/scope';
 import { withUserLock } from '../../../security/user-lock';
 
 const VIDA_UID = 'api::vida.vida' as any;
@@ -23,11 +23,11 @@ const SECTION_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** The section must be a published lesson visible to the user (same workspace). */
 async function isValidSection(strapi: any, userId: number, sectionDocId: string): Promise<boolean> {
   if (!SECTION_ID.test(sectionDocId)) return false;
-  const workspaceDocId = await getUserWorkspaceDocId(strapi, userId);
+  const scope = await getUserScope(strapi, userId);
   const lesson = await strapi.documents('api::leccion.leccion').findFirst({
     status: 'published',
     fields: ['documentId'],
-    filters: { documentId: sectionDocId, ...lessonScopeFilter(userId, workspaceDocId) },
+    filters: { documentId: sectionDocId, ...lessonScopeFilter(scope) },
   });
   return !!lesson;
 }
