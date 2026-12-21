@@ -27,6 +27,12 @@
         "audios",
         "files"
       ]
+    },
+    "contexto": {
+      "type": "richtext"
+    },
+    "explicacion": {
+      "type": "richtext"
     }
   }
 }

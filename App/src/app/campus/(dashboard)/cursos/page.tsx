@@ -175,24 +175,7 @@ export default function CursosPage() {
         </div>
       </div>
 
-      {/* Hero News Release Banner */}
-      <div className="bg-gradient-to-r from-slate-50 to-blue-50/40 rounded-2xl overflow-hidden relative min-h-[244px] flex flex-col md:flex-row items-center justify-between p-6 md:p-8 border border-slate-100/80 shadow-sm">
-        <div className="w-full md:w-[60%] flex flex-col gap-2 z-10">
-          <span className="title-gradient font-bold text-sm uppercase tracking-wider">New release</span>
-          <h2 className="text-3xl font-extrabold text-slate-800 leading-tight">¡Daiana Basics</h2>
-          <p className="text-slate-600 text-sm leading-relaxed max-w-xl">
-            Más potente, más simple y lista para transformar tu forma de trabajar con IA.
-            <br />
-            asi es el nuevo curso de Daiana by SEIDOR, ya disponible AHORA
-          </p>
-          <div className="mt-4">
-            <Button variant="info" size="lg" className="rounded-lg font-semibold px-6 shadow-sm">Saber mas</Button>
-          </div>
-        </div>
-        <div className="w-full md:w-[35%] flex justify-end items-center mt-4 md:mt-0 z-10">
-          <img src="/img/robot_banner.png" alt="Robot Daiana" className="h-44 object-contain" />
-        </div>
-      </div>
+      
 
       {/* Started Courses Section */}
       <div className="flex flex-col gap-6">

@@ -5,6 +5,7 @@ import { Button } from "caralstable";
 import { CaralIcon } from "iconcaral2";
 import GameSuccessScreen from "./GameSuccessScreen";
 import CrestoneSimulationGame from "@/components/crestone-sim/CrestoneSimulationGame";
+import MarkdownContent from "./MarkdownContent";
 
 interface Option {
   texto: string;
@@ -18,6 +19,10 @@ interface Question {
   pregunta?: string;
   frase?: string;
   opciones: Option[];
+  /** Optional markdown read before answering. */
+  contexto?: string | null;
+  /** Optional markdown shown after answering. */
+  explicacion?: string | null;
 }
 
 interface Pareja {
@@ -33,6 +38,9 @@ interface Game {
   subtitulo?: string;
   preguntas?: Question[];
   parejas?: Pareja[];
+  /** Matching and simulation: context and explanation of the whole game. */
+  contexto?: string | null;
+  explicacion?: string | null;
 }
 
 interface UnifiedGameSessionProps {
@@ -98,6 +106,12 @@ const parseSentence = (frase: string): SentencePart[] => {
   return parts;
 };
 
+/** Context or explanation of a step (its question, or the whole matching/simulation game). */
+const stepMarkdown = (step: Step | undefined, key: "contexto" | "explicacion"): string => {
+  const value = step?.data?.[key];
+  return typeof value === "string" ? value.trim() : "";
+};
+
 // Option Icons renderer for MC and Matching
 const renderIcon = (iconName?: string) => {
   const name = iconName ? iconName.toLowerCase().trim() : "";
@@ -137,6 +151,58 @@ const renderIcon = (iconName?: string) => {
   return <CaralIcon name={mappedIconName} size={20} color="currentColor" />;
 };
 
+/** Context of a step, read before answering; "Responder" (or "Empezar") reveals the activity. */
+function ContextCard({ markdown, actionLabel, onDone }: { markdown: string; actionLabel: string; onDone: () => void }) {
+  return (
+    <section aria-label="Contexto" className="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-sm flex flex-col gap-4 animate-fade-in select-text">
+      <span className="text-xs font-bold uppercase tracking-wider text-info-main">Antes de responder</span>
+      <MarkdownContent markdown={markdown} className="max-w-none" />
+      <div className="flex justify-end">
+        <Button variant="info" className="px-8 py-3 text-base font-bold" onClick={onDone}>
+          {actionLabel}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** Result of the answered step with its explanation; "Continuar" moves on. */
+function ExplanationPanel({
+  markdown,
+  success,
+  onContinue,
+  buttonRef,
+}: {
+  markdown: string;
+  success: boolean;
+  onContinue: () => void;
+  /** Wraps "Continuar" (the caralstable Button takes no ref), to scroll to and focus it. */
+  buttonRef: React.Ref<HTMLDivElement>;
+}) {
+  return (
+    <section
+      aria-live="polite"
+      aria-label="Explicación"
+      className={`rounded-2xl border-2 p-6 md:p-8 shadow-sm flex flex-col gap-4 animate-fade-in select-text ${
+        success ? "bg-emerald-50/60 border-emerald-500" : "bg-rose-50/60 border-rose-500"
+      }`}
+    >
+      <div className={`flex items-center gap-2 font-extrabold text-lg ${success ? "text-emerald-700" : "text-rose-700"}`}>
+        <span className={`flex h-8 w-8 items-center justify-center rounded-full text-white ${success ? "bg-emerald-500" : "bg-rose-500"}`}>
+          <CaralIcon name={success ? "check" : "x"} size={18} color="currentColor" />
+        </span>
+        {success ? "¡Correcto!" : "Respuesta incorrecta"}
+      </div>
+      <MarkdownContent markdown={markdown} className="max-w-none" />
+      <div ref={buttonRef} className="flex justify-end">
+        <Button variant={success ? "success" : "info"} className="px-8 py-3 text-base font-bold" onClick={onContinue}>
+          Continuar
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 export default function UnifiedGameSession({
   titulo,
   subtitulo,
@@ -166,6 +232,14 @@ export default function UnifiedGameSession({
 
   // Animation and check state
   const [shakeActive, setShakeActive] = useState(false);
+  // Bumped to re-initialise the current step even when its index does not change (repeat, review).
+  const [stepNonce, setStepNonce] = useState(0);
+
+  // Simulations only: context card shown before the simulator (first round). Other steps show the context above the activity.
+  const [showContextCard, setShowContextCard] = useState(false);
+  // Answered step waiting on "Continuar" while its explanation is read: the result it will advance with.
+  const [pendingResult, setPendingResult] = useState<"success" | "failure" | null>(null);
+  const continueRef = useRef<HTMLDivElement>(null);
 
   // 1. Multiple Choice state
   const [mcSelectedOptIdx, setMcSelectedOptIdx] = useState<number | null>(null);
@@ -262,6 +336,8 @@ export default function UnifiedGameSession({
     if (!currentStep) return;
 
     setShakeActive(false);
+    setPendingResult(null);
+    setShowContextCard(!isReviewPhase && currentStep.type === "crestone-simulation" && stepMarkdown(currentStep, "contexto") !== "");
 
     if (currentStep.type === "multiple-choice") {
       setMcSelectedOptIdx(null);
@@ -308,35 +384,61 @@ export default function UnifiedGameSession({
       setMatActiveConcepts(shuffleArray(initialConcepts));
       setMatActiveDefinitions(shuffleArray(initialDefinitions));
     }
-  }, [currentIdx, currentStep]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- isReviewPhase is read when the step starts, not tracked
+  }, [currentIdx, currentStep, stepNonce]);
+
+  // Bring the explanation and its "Continuar" button into view once a step is answered.
+  useEffect(() => {
+    if (!pendingResult) return;
+    continueRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    continueRef.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [pendingResult]);
 
   // Removed early return from here to comply with Rules of Hooks
 
-  // Handle step success
-  const handleStepSuccess = () => {
-    if (!isReviewPhase && currentStep.type !== "matching") {
-      setCorrectCount((prev) => prev + 1);
-    }
-    advanceSession();
-  };
-
-  // Handle step failure
-  const handleStepFailure = () => {
-    if (!isReviewPhase) {
+  // Records the answer of the current step (score, or failed step + lost heart).
+  const recordStepResult = (success: boolean) => {
+    if (success) {
+      if (!isReviewPhase && currentStep.type !== "matching") {
+        setCorrectCount((prev) => prev + 1);
+      }
+    } else if (!isReviewPhase) {
       setFailedSteps((prev) => [...prev, currentStep]);
       if (onDeductHeart) {
         onDeductHeart();
       }
     }
-    advanceSession();
   };
 
-  const advanceSession = () => {
+  /**
+   * Ends the current step. With an explanation to show (always on success; on failure only
+   * when the course reveals the right answer) the step waits on "Continuar"; otherwise it
+   * moves on after `delay` ms, as before explanations existed.
+   */
+  const finishStep = (success: boolean, delay: number, beforeAdvance?: () => void) => {
+    const explanation = stepMarkdown(currentStep, "explicacion");
+    if (explanation && (success || revealCorrectAnswer)) {
+      beforeAdvance?.();
+      recordStepResult(success);
+      setPendingResult(success ? "success" : "failure");
+      return;
+    }
+    setTimeout(() => {
+      beforeAdvance?.();
+      recordStepResult(success);
+      advanceSession(!success);
+    }, delay);
+  };
+
+  /** `justFailed`: the step being left was just recorded as failed (its state update is not visible yet). */
+  const advanceSession = (justFailed: boolean) => {
+    setPendingResult(null);
     if (currentIdx + 1 < steps.length) {
       setCurrentIdx((prev) => prev + 1);
     } else {
       // Completed current round
-      if (failedSteps.length > 0 && !isReviewPhase) {
+      const failedCount = failedSteps.length + (justFailed && !isReviewPhase ? 1 : 0);
+      if (failedCount > 0 && !isReviewPhase) {
         setIsReviewPhase(true);
         setReviewCountdown(3);
       } else {
@@ -354,6 +456,7 @@ export default function UnifiedGameSession({
       setSteps(failedSteps);
       setFailedSteps([]);
       setCurrentIdx(0);
+      setStepNonce((n) => n + 1);
     } else {
       const timer = setTimeout(() => {
         setReviewCountdown((prev) => (prev !== null ? prev - 1 : null));
@@ -400,6 +503,7 @@ export default function UnifiedGameSession({
           setMaxStreak(0);
           setGameStartTime(Date.now());
           setTotalTimeSeconds(0);
+          setStepNonce((n) => n + 1);
         }}
         onComplete={onComplete}
       />
@@ -432,18 +536,14 @@ export default function UnifiedGameSession({
           return next;
         });
       }
-      setTimeout(() => {
-        handleStepSuccess();
-      }, 800);
+      finishStep(true, 800);
     } else {
       if (!isReviewPhase) {
         setCurrentStreak(0);
       }
       setShakeActive(true);
-      setTimeout(() => {
-        setShakeActive(false);
-        handleStepFailure();
-      }, revealCorrectAnswer ? 2600 : 1200);
+      setTimeout(() => setShakeActive(false), 400);
+      finishStep(false, revealCorrectAnswer ? 2600 : 1200);
     }
   };
 
@@ -524,18 +624,14 @@ export default function UnifiedGameSession({
           return next;
         });
       }
-      setTimeout(() => {
-        handleStepSuccess();
-      }, 1200);
+      finishStep(true, 1200);
     } else {
       if (!isReviewPhase) {
         setCurrentStreak(0);
       }
       setShakeActive(true);
-      setTimeout(() => {
-        setShakeActive(false);
-        handleStepFailure();
-      }, revealCorrectAnswer ? 3200 : 1600);
+      setTimeout(() => setShakeActive(false), 400);
+      finishStep(false, revealCorrectAnswer ? 3200 : 1600);
     }
   };
 
@@ -593,9 +689,7 @@ export default function UnifiedGameSession({
 
           if (next.size === parejasList.length) {
             // All matched successfully!
-            setTimeout(() => {
-              handleStepSuccess();
-            }, 400);
+            finishStep(true, 400);
           }
           return next;
         });
@@ -753,6 +847,8 @@ export default function UnifiedGameSession({
   };
 
   const theme = getThemeClasses();
+  const currentContext = stepMarkdown(currentStep, "contexto");
+  const currentExplanation = stepMarkdown(currentStep, "explicacion");
 
   if (!steps || steps.length === 0) {
     return (
@@ -795,6 +891,25 @@ export default function UnifiedGameSession({
             {theme.svgIcon}
           </div>
         </div>
+      )}
+
+      {/* Context of the step: open in the first round, collapsed in the review of mistakes */}
+      {currentContext && currentStep.type !== "crestone-simulation" && (
+        <details
+          key={`${currentStep.id}-${stepNonce}`}
+          open={!isReviewPhase}
+          className="group bg-white border border-slate-200 rounded-2xl shadow-sm select-text animate-fade-in"
+        >
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-6 py-4 text-sm font-bold text-info-main [&::-webkit-details-marker]:hidden">
+            <span className="transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden>
+              <CaralIcon name="chevronRigth" size={16} color="currentColor" />
+            </span>
+            Contexto
+          </summary>
+          <div className="border-t border-slate-200 px-6 py-5">
+            <MarkdownContent markdown={currentContext} className="max-w-none" />
+          </div>
+        </details>
       )}
 
       {/* Progress & Mascot Section */}
@@ -844,6 +959,7 @@ export default function UnifiedGameSession({
             </div>
           </div>
         )}
+
       </div>
       )}
 
@@ -852,7 +968,7 @@ export default function UnifiedGameSession({
           ---------------------------------------------------- */}
 
       {/* 1. Multiple Choice Renderer */}
-      {currentStep.type === "multiple-choice" && (
+      {!showContextCard && currentStep.type === "multiple-choice" && (
         <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${shakeActive ? "animate-shake" : ""}`}>
           {(currentStep.data as Question).opciones.map((option, idx) => {
             const isSelected = mcSelectedOptIdx === idx;
@@ -906,7 +1022,7 @@ export default function UnifiedGameSession({
       )}
 
       {/* 2. Fill Blanks Renderer */}
-      {currentStep.type === "fill-blanks" && (
+      {!showContextCard && currentStep.type === "fill-blanks" && (
         <div className="flex flex-col gap-6">
           {/* Sentence box */}
           <div className={`bg-white border border-slate-200 rounded-3xl p-8 shadow-md text-center ${shakeActive ? "animate-shake" : ""}`}>
@@ -1009,7 +1125,7 @@ export default function UnifiedGameSession({
                 disabled={!fbIsAllFilled || fbIsChecked}
                 onClick={handleFbCheck}
               >
-                {fbIsChecked ? "Guardando..." : "Comprobar"}
+                {fbIsChecked ? (pendingResult ? "Comprobado" : "Guardando...") : "Comprobar"}
               </Button>
             </div>
           </div>
@@ -1017,7 +1133,7 @@ export default function UnifiedGameSession({
       )}
 
       {/* 3. Matching Pairs Renderer */}
-      {currentStep.type === "matching" && (
+      {!showContextCard && !pendingResult && currentStep.type === "matching" && (
         <div className="grid grid-cols-2 gap-6 md:gap-8 animate-fade-in">
           {/* Left Column: Concepts */}
           <div className="flex flex-col gap-4">
@@ -1119,8 +1235,25 @@ export default function UnifiedGameSession({
         </div>
       )}
 
+      {/* Explanation after answering (simulations show it in place of the simulator) */}
+      {pendingResult && (
+        <div className={currentStep.type === "crestone-simulation" ? "max-w-4xl w-full mx-auto my-4" : ""}>
+          <ExplanationPanel
+            markdown={currentExplanation}
+            success={pendingResult === "success"}
+            onContinue={() => advanceSession(pendingResult === "failure")}
+            buttonRef={continueRef}
+          />
+        </div>
+      )}
+
       {/* 4. Crestone Simulation Game Renderer */}
-      {currentStep.type === "crestone-simulation" && (
+      {showContextCard && currentStep.type === "crestone-simulation" && (
+        <div className="max-w-4xl w-full mx-auto my-4">
+          <ContextCard markdown={currentContext} actionLabel="Empezar" onDone={() => setShowContextCard(false)} />
+        </div>
+      )}
+      {!showContextCard && !pendingResult && currentStep.type === "crestone-simulation" && (
         <div className="w-full h-full animate-fade-in flex-1">
           <CrestoneSimulationGame 
             mission={currentStep.data} 
@@ -1132,7 +1265,7 @@ export default function UnifiedGameSession({
                   return next;
                 });
               }
-              handleStepSuccess();
+              finishStep(true, 0);
             }}
             onError={() => {
               if (!isReviewPhase) {

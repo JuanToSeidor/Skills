@@ -51,6 +51,8 @@ export const COURSE_FILE_TEMPLATE = {
               preguntas: [
                 {
                   pregunta: "¿Cuál es la respuesta correcta?",
+                  contexto: "Opcional. Markdown que se lee antes de responder; admite imágenes: ![texto](https://...)",
+                  explicacion: "Opcional. Markdown que se muestra después de responder.",
                   opciones: [
                     { texto: "Esta", esCorrecta: true },
                     { texto: "Esta no", esCorrecta: false },
@@ -61,6 +63,7 @@ export const COURSE_FILE_TEMPLATE = {
             {
               tipo: "matching",
               titulo: "Une cada concepto",
+              explicacion: "Opcional. Se muestra al terminar de unir todas las parejas.",
               parejas: [
                 { concepto: "Concepto A", definicion: "Definición de A" },
                 { concepto: "Concepto B", definicion: "Definición de B" },

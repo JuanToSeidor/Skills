@@ -61,6 +61,8 @@ function toCampusGame({ game, newAudio }: EditorGame, index: number) {
   return {
     ...base,
     descripcion: game.descripcion,
+    contexto: game.contexto,
+    explicacion: game.explicacion,
     requirementsJson: { type: game.conexion, fields: game.requisitos },
     Audio: audioUrl ? { url: audioUrl } : null,
   };

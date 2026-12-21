@@ -17,6 +17,12 @@
       "type": "component",
       "repeatable": true,
       "component": "juegos.pareja"
+    },
+    "contexto": {
+      "type": "richtext"
+    },
+    "explicacion": {
+      "type": "richtext"
     }
   }
 }

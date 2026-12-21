@@ -5,6 +5,7 @@ import type { BlankOption, BlankQuestion } from "@/lib/lessonGames";
 import { FIELD } from "../CourseGeneralPanel";
 import { Table, type Column } from "caralstable";
 import { AddButton, IconAction, INLINE_INPUT, TimBubble } from "./gameUi";
+import { QuestionExtrasEditor } from "./QuestionExtrasEditor";
 
 const MAX_OPTIONS = 12;
 const BLANK_RE = /\[([1-3])\]/g;
@@ -80,6 +81,13 @@ export function FillBlanksEditor({
                 Agregar opción
               </AddButton>
             )}
+
+            <QuestionExtrasEditor
+              value={question}
+              onChange={(patch) => setQuestion(qIndex, patch)}
+              readOnly={readOnly}
+              label={`la frase ${qIndex + 1}`}
+            />
           </div>
         );
       })}

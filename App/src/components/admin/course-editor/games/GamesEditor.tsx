@@ -8,6 +8,7 @@ import { ChoiceGameEditor } from "./ChoiceGameEditor";
 import { FillBlanksEditor } from "./FillBlanksEditor";
 import { IconAction, INLINE_INPUT } from "./gameUi";
 import { MatchingEditor } from "./MatchingEditor";
+import { QuestionExtrasEditor } from "./QuestionExtrasEditor";
 import { SimulationEditor } from "./SimulationEditor";
 
 /** A game being edited; `key` is stable across reorders, `newAudio` is a voice-over to upload. */
@@ -188,7 +189,12 @@ function GameBlock({ item, index, count, onChange, onMove, onRemove, readOnly }:
       </header>
 
       {(game.tipo === "juegos.multiple-choice" || game.tipo === "juegos.time-attack") && (
-        <ChoiceGameEditor preguntas={game.preguntas} onChange={(preguntas) => setGame({ ...game, preguntas })} readOnly={readOnly} />
+        <ChoiceGameEditor
+          preguntas={game.preguntas}
+          onChange={(preguntas) => setGame({ ...game, preguntas })}
+          readOnly={readOnly}
+          withExtras={game.tipo === "juegos.multiple-choice"}
+        />
       )}
       {game.tipo === "juegos.matching" && (
         <MatchingEditor parejas={game.parejas} onChange={(parejas) => setGame({ ...game, parejas })} readOnly={readOnly} />
@@ -203,6 +209,14 @@ function GameBlock({ item, index, count, onChange, onMove, onRemove, readOnly }:
           newAudio={item.newAudio ?? null}
           onNewAudio={(file) => onChange({ newAudio: file })}
           readOnly={readOnly}
+        />
+      )}
+      {(game.tipo === "juegos.matching" || game.tipo === "juegos.crestone-simulation") && (
+        <QuestionExtrasEditor
+          value={game}
+          onChange={(patch) => setGame({ ...game, ...patch })}
+          readOnly={readOnly}
+          label={game.tipo === "juegos.matching" ? "este emparejamiento" : "esta simulación"}
         />
       )}
     </section>

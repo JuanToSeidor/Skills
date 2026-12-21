@@ -3,6 +3,7 @@
 import { CaralIcon } from "iconcaral2";
 import type { ChoiceOption, ChoiceQuestion } from "@/lib/lessonGames";
 import { AddButton, IconAction, INLINE_INPUT, OptionCard, TimBubble } from "./gameUi";
+import { QuestionExtrasEditor } from "./QuestionExtrasEditor";
 
 const MAX_OPTIONS = 12;
 
@@ -10,10 +11,12 @@ interface ChoiceGameEditorProps {
   preguntas: ChoiceQuestion[];
   onChange: (preguntas: ChoiceQuestion[]) => void;
   readOnly?: boolean;
+  /** Context and explanation per question (multiple choice; time attack has none). */
+  withExtras?: boolean;
 }
 
 /** Questions with answer cards (multiple choice and time attack), edited in place. */
-export function ChoiceGameEditor({ preguntas, onChange, readOnly }: ChoiceGameEditorProps) {
+export function ChoiceGameEditor({ preguntas, onChange, readOnly, withExtras }: ChoiceGameEditorProps) {
   const setQuestion = (index: number, patch: Partial<ChoiceQuestion>) =>
     onChange(preguntas.map((q, i) => (i === index ? { ...q, ...patch } : q)));
   const setOption = (qIndex: number, oIndex: number, patch: Partial<ChoiceOption>) =>
@@ -85,6 +88,15 @@ export function ChoiceGameEditor({ preguntas, onChange, readOnly }: ChoiceGameEd
               </AddButton>
             )}
           </div>
+
+          {withExtras && (
+            <QuestionExtrasEditor
+              value={question}
+              onChange={(patch) => setQuestion(qIndex, patch)}
+              readOnly={readOnly}
+              label={`la pregunta ${qIndex + 1}`}
+            />
+          )}
         </div>
       ))}
 

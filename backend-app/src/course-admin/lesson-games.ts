@@ -26,7 +26,7 @@ export const JUEGO_POPULATE = {
   },
 };
 
-const LIMITS = { games: 30, items: 100, options: 12, requirements: 40, short: 300, long: 5000 };
+const LIMITS = { games: 30, items: 100, options: 12, requirements: 40, short: 300, long: 5000, markdown: 20000 };
 const ICON_RE = /^[a-zA-Z0-9_-]{0,60}$/;
 
 /** Saved Tipo, or a best guess for lessons created before the field existed. */
@@ -37,6 +37,9 @@ export function lessonType(tipo: unknown, juegos: any[] | undefined): LessonType
   if (uids.length > 0) return 'juego';
   return 'documentacion';
 }
+
+/** Optional markdown shown before (contexto) and after (explicacion) a question or game. */
+const readExtras = (c: any) => ({ contexto: c?.contexto ?? null, explicacion: c?.explicacion ?? null });
 
 /** Strapi component → admin game. */
 export function toAdminGame(component: any) {
@@ -49,6 +52,7 @@ export function toAdminGame(component: any) {
         ...(component.__component === 'juegos.time-attack' ? { tiempoSegundos: component.tiempoSegundos ?? null } : {}),
         preguntas: (component.preguntas ?? []).map((p: any) => ({
           pregunta: p.pregunta ?? '',
+          ...(component.__component === 'juegos.multiple-choice' ? readExtras(p) : {}),
           opciones: (p.opciones ?? []).map((o: any) => ({ texto: o.texto ?? '', esCorrecta: Boolean(o.esCorrecta), icono: o.icono ?? null })),
         })),
       };
@@ -57,12 +61,14 @@ export function toAdminGame(component: any) {
         ...base,
         preguntas: (component.preguntas ?? []).map((p: any) => ({
           frase: p.frase ?? '',
+          ...readExtras(p),
           opciones: (p.opciones ?? []).map((o: any) => ({ texto: o.texto ?? '', encaje: typeof o.encaje === 'number' ? o.encaje : 0 })),
         })),
       };
     case 'juegos.matching':
       return {
         ...base,
+        ...readExtras(component),
         parejas: (component.parejas ?? []).map((p: any) => ({ concepto: p.concepto ?? '', definicion: p.definicion ?? '', icono: p.icono ?? null })),
       };
     case 'juegos.crestone-simulation': {
@@ -73,6 +79,7 @@ export function toAdminGame(component: any) {
       return {
         ...base,
         descripcion: component.descripcion ?? '',
+        ...readExtras(component),
         conexion: isObject && req.type === 'destination' ? 'destination' : 'source',
         requisitos: (Array.isArray(fields) ? fields : []).map((f: any) => ({
           key: f?.key ?? '',
@@ -93,6 +100,11 @@ const text = (value: unknown, max: number) => (typeof value === 'string' ? value
 const list = (value: unknown, max: number): any[] | null => (Array.isArray(value) && value.length <= max ? value : null);
 /** Optional text: empty becomes null, as Strapi stores a field never filled. */
 const optional = (value: unknown, max: number) => text(value, max) || null;
+/** Optional markdown fields; empty becomes null. */
+const writeExtras = (value: any) => ({
+  contexto: optional(value?.contexto, LIMITS.markdown),
+  explicacion: optional(value?.explicacion, LIMITS.markdown),
+});
 const icon = (value: unknown) => {
   const v = text(value, 60);
   return v && ICON_RE.test(v) ? v : null;
@@ -132,6 +144,8 @@ export function toDynamicZone(
         if (!opciones) return { error: `Revisa las opciones del juego ${index + 1}.` };
         entry.preguntas.push({
           pregunta: text(p.pregunta, LIMITS.long),
+          // Time attack never shows context or explanations, so it never keeps them.
+          ...(game.tipo === 'juegos.multiple-choice' ? writeExtras(p) : { contexto: null, explicacion: null }),
           opciones: opciones.map((o: any) => ({ texto: text(o?.texto, LIMITS.short), esCorrecta: o?.esCorrecta === true, icono: icon(o?.icono) })),
         });
       }
@@ -147,6 +161,7 @@ export function toDynamicZone(
         ...base,
         preguntas: preguntas.map((p: any) => ({
           frase: text(p?.frase, LIMITS.long),
+          ...writeExtras(p),
           opciones: (list(p?.opciones, LIMITS.options) ?? []).map((o: any) => {
             const encaje = Number(o?.encaje);
             return { texto: text(o?.texto, LIMITS.short), encaje: [1, 2, 3].includes(encaje) ? encaje : 0 };
@@ -158,6 +173,7 @@ export function toDynamicZone(
       if (!parejas) return { error: `Revisa las parejas del juego ${index + 1}.` };
       out.push({
         ...base,
+        ...writeExtras(game),
         parejas: parejas.map((p: any) => ({ concepto: text(p?.concepto, LIMITS.short), definicion: text(p?.definicion, LIMITS.long), icono: icon(p?.icono) })),
       });
     } else if (game.tipo === 'juegos.crestone-simulation') {
@@ -168,6 +184,7 @@ export function toDynamicZone(
       out.push({
         ...base,
         descripcion: text(game.descripcion, LIMITS.long),
+        ...writeExtras(game),
         requirementsJson: {
           type: game.conexion === 'destination' ? 'destination' : 'source',
           fields: requisitos.map((r: any) => ({

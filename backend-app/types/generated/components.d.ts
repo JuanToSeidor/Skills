@@ -23,7 +23,9 @@ export interface JuegosCrestoneSimulation extends Struct.ComponentSchema {
   };
   attributes: {
     Audio: Schema.Attribute.Media<'audios' | 'files'>;
+    contexto: Schema.Attribute.RichText;
     descripcion: Schema.Attribute.Text;
+    explicacion: Schema.Attribute.RichText;
     requirementsJson: Schema.Attribute.JSON;
     subtitulo: Schema.Attribute.String;
     titulo: Schema.Attribute.String & Schema.Attribute.Required;
@@ -50,6 +52,8 @@ export interface JuegosMatching extends Struct.ComponentSchema {
     icon: 'bulletList';
   };
   attributes: {
+    contexto: Schema.Attribute.RichText;
+    explicacion: Schema.Attribute.RichText;
     parejas: Schema.Attribute.Component<'juegos.pareja', true>;
     subtitulo: Schema.Attribute.String;
     titulo: Schema.Attribute.String & Schema.Attribute.Required;
@@ -116,6 +120,8 @@ export interface JuegosPreguntaFrase extends Struct.ComponentSchema {
     icon: 'question';
   };
   attributes: {
+    contexto: Schema.Attribute.RichText;
+    explicacion: Schema.Attribute.RichText;
     frase: Schema.Attribute.String & Schema.Attribute.Required;
     opciones: Schema.Attribute.Component<'juegos.opcion-frase', true>;
   };
@@ -128,6 +134,8 @@ export interface JuegosPreguntaOpcion extends Struct.ComponentSchema {
     icon: 'question';
   };
   attributes: {
+    contexto: Schema.Attribute.RichText;
+    explicacion: Schema.Attribute.RichText;
     opciones: Schema.Attribute.Component<'juegos.opcion', true>;
     pregunta: Schema.Attribute.String & Schema.Attribute.Required;
   };

@@ -11,13 +11,23 @@ export const LESSON_TYPE_LABELS: Record<LessonType, string> = {
   sandbox: "Sandbox",
 };
 
+/**
+ * Optional markdown around a question (or a whole matching/simulation game):
+ * contexto is read before answering, explicacion after. Empty or null = not shown.
+ */
+export interface QuestionExtras {
+  contexto?: string | null;
+  explicacion?: string | null;
+}
+
 export interface ChoiceOption {
   texto: string;
   esCorrecta: boolean;
   icono: string | null;
 }
 
-export interface ChoiceQuestion {
+/** Time attack ignores the extras: the backend clears them. */
+export interface ChoiceQuestion extends QuestionExtras {
   pregunta: string;
   opciones: ChoiceOption[];
 }
@@ -28,7 +38,7 @@ export interface BlankOption {
   encaje: number;
 }
 
-export interface BlankQuestion {
+export interface BlankQuestion extends QuestionExtras {
   /** Sentence with [1], [2] and [3] where the blanks go. */
   frase: string;
   opciones: BlankOption[];
@@ -57,8 +67,9 @@ export type Game =
   | (GameBase & { tipo: "juegos.multiple-choice"; preguntas: ChoiceQuestion[] })
   | (GameBase & { tipo: "juegos.time-attack"; tiempoSegundos: number | null; preguntas: ChoiceQuestion[] })
   | (GameBase & { tipo: "juegos.fill-blanks"; preguntas: BlankQuestion[] })
-  | (GameBase & { tipo: "juegos.matching"; parejas: MatchingPair[] })
-  | (GameBase & {
+  | (GameBase & QuestionExtras & { tipo: "juegos.matching"; parejas: MatchingPair[] })
+  | (GameBase &
+      QuestionExtras & {
       tipo: "juegos.crestone-simulation";
       descripcion: string;
       conexion: "source" | "destination";
