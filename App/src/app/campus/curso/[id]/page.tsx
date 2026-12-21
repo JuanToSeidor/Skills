@@ -12,6 +12,7 @@ import UnifiedGameSession from "@/components/campus/UnifiedGameSession";
 import MarkdownContent from "@/components/campus/MarkdownContent";
 import Journey, { buildLessonsTree } from "@/components/campus/Journey";
 import { strapiApi, LivesState } from "@/lib/api";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 import { mergeProgress, readCompletedLessons, readStudyTime, writeCompletedLessons, writeStudyTime } from "@/lib/progress";
 import { DEFAULT_COURSE_RULES, resolveCourseRules, type CourseRules } from "@/lib/courseRules";
 import { hasRole, ROLES } from "@/lib/roles";
@@ -556,14 +557,13 @@ export default function CoursePlayerPage({
         }
 
         // 2. Fetch lessons linked to this course (populating Juego dynamic zone deeply)
-        const lessonsRes = await fetch(`${baseUrl}/api/lecciones?filters[cursos][documentId][$eq]=${courseId}&populate[0]=leccione&populate[1]=cursos&populate[2]=Video&populate[3]=Juego&populate[4]=Juego.preguntas&populate[5]=Juego.preguntas.opciones&populate[6]=Juego.parejas&populate[7]=Juego.Audio${isPreview ? "&status=draft" : ""}`, {
+        // Every page: Strapi answers 25 lessons by default, and a long course has more.
+        const lessonItems = await fetchAllPages<any>(`${baseUrl}/api/lecciones?filters[cursos][documentId][$eq]=${courseId}&populate[0]=leccione&populate[1]=cursos&populate[2]=Video&populate[3]=Juego&populate[4]=Juego.preguntas&populate[5]=Juego.preguntas.opciones&populate[6]=Juego.parejas&populate[7]=Juego.Audio${isPreview ? "&status=draft" : ""}`, {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store"
         });
-        if (!lessonsRes.ok) throw new Error("Failed to fetch lessons");
-        const lessonsJson = await lessonsRes.json();
 
-        const rawLessons = (lessonsJson.data || []).map((item: any) => ({
+        const rawLessons = lessonItems.map((item: any) => ({
           id: item.id,
           documentId: item.documentId,
           Titulo: item.Titulo ?? "",

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button, Drawer } from "caralstable";
 import { useAuth } from "@/context/AuthContext";
 import Journey, { buildLessonsTree } from "@/components/campus/Journey";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 
 // Define the shape of a course received from Strapi
 interface Course {
@@ -52,13 +53,13 @@ export default function Coursecampus({ course, progress = 0, isAvailable = false
         }
 
         // 2. Fetch course lessons
-        const lessonsRes = await fetch(`${baseUrl}/api/lecciones?filters[cursos][documentId][$eq]=${course.id}&populate[0]=leccione&populate[1]=cursos&populate[2]=Video&populate[3]=Juego&populate[4]=Juego.preguntas&populate[5]=Juego.preguntas.opciones&populate[6]=Juego.parejas`, {
+        // Every page: Strapi answers 25 lessons by default, and a long course has more.
+        const lessonItems = await fetchAllPages<any>(`${baseUrl}/api/lecciones?filters[cursos][documentId][$eq]=${course.id}&populate[0]=leccione&populate[1]=cursos&populate[2]=Video&populate[3]=Juego&populate[4]=Juego.preguntas&populate[5]=Juego.preguntas.opciones&populate[6]=Juego.parejas`, {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store"
-        });
-        if (lessonsRes.ok) {
-          const lessonsJson = await lessonsRes.json();
-          const rawLessons = (lessonsJson.data || []).map((item: any) => ({
+        }).catch(() => null);
+        if (lessonItems) {
+          const rawLessons = lessonItems.map((item: any) => ({
             id: item.id,
             documentId: item.documentId,
             Titulo: item.Titulo ?? "",
