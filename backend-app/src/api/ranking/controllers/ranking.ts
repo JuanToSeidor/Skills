@@ -278,6 +278,9 @@ export default {
           updateData.studyTime = studyTime;
         }
 
+        // Any saved progress (lessons or study time) is activity, shown in the workspace admin summary.
+        if (Object.keys(updateData).length > 0) updateData.ultimaActividad = new Date();
+
         const updatedUser = Object.keys(updateData).length > 0
           ? await strapi.db.query(USER_UID).update({ where: { id: user.id }, data: updateData })
           : dbUser;
@@ -413,6 +416,8 @@ export default {
         populate: ['cursos'],
       });
       const currentCursoDocumentIds = (dbUser?.cursos || []).map((c: any) => c.documentId);
+
+      await strapi.db.query(USER_UID).update({ where: { id: user.id }, data: { ultimaActividad: new Date() } });
 
       if (!currentCursoDocumentIds.includes(course.documentId)) {
         await strapi.documents(COURSE_UID).update({

@@ -7,6 +7,12 @@ export default {
   routes: [
     {
       method: 'GET',
+      path: '/workspace-admin/resumen',
+      handler: 'workspace-admin.summary',
+      config: { policies: [], middlewares: [] },
+    },
+    {
+      method: 'GET',
       path: '/workspace-admin/usuarios',
       handler: 'workspace-admin.listUsers',
       config: { policies: [], middlewares: [] },

@@ -3,6 +3,7 @@ import { ROLE_TYPES } from '../../../security/roles';
 import { loadWorkspaceAdmin } from '../../../security/workspace-admin';
 import { ensureUserWorkspaceLinks } from '../../../security/workspace-links';
 import { BrandingError, getBranding, saveBranding } from '../../../workspace-admin/branding';
+import { buildWorkspaceSummary } from '../../../workspace-admin/summary';
 
 const USER_UID = 'plugin::users-permissions.user';
 const ROLE_UID = 'plugin::users-permissions.role';
@@ -126,6 +127,13 @@ function toThumb(media: any) {
 }
 
 export default {
+  /** Learning summary of the admin's workspace: totals, per course and per student (dashboard). */
+  async summary(ctx: any) {
+    const admin = await loadWorkspaceAdmin(ctx);
+    if (!admin) return;
+    ctx.body = { data: await buildWorkspaceSummary(strapi, admin.workspace.documentId) };
+  },
+
   /** Every user of the admin's workspace, admins included. */
   async listUsers(ctx: any) {
     const admin = await loadWorkspaceAdmin(ctx);

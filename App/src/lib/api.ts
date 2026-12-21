@@ -266,6 +266,66 @@ export interface WorkspaceBrandingFiles {
   banner: File | null;
 }
 
+/** GET /workspace-admin/resumen: a student's progress in one started course. */
+export interface WorkspaceStudentCourse {
+  documentId: string;
+  titulo: string;
+  lecciones: number;
+  completadas: number;
+  /** 0–100. */
+  progreso: number;
+  segundos: number;
+  /** Date of the certificate, when finished. */
+  certificado: string | null;
+}
+
+export interface WorkspaceStudentSummary {
+  id: number;
+  nombre: string;
+  apellido: string;
+  email: string;
+  estado: 'activo' | 'pendiente' | 'bloqueado';
+  ultimaActividad: string | null;
+  exp: number;
+  leccionesCompletadas: number;
+  segundosEstudio: number;
+  certificados: number;
+  progresoPromedio: number | null;
+  cursos: WorkspaceStudentCourse[];
+}
+
+export interface WorkspaceCourseSummary {
+  documentId: string;
+  titulo: string;
+  habilitado: boolean;
+  lecciones: number;
+  alumnos: number;
+  terminados: number;
+  progresoPromedio: number | null;
+  segundosPromedio: number | null;
+}
+
+/** Learning summary of the admin's workspace (dashboard). */
+export interface WorkspaceSummary {
+  generadoEn: string;
+  totales: {
+    alumnos: number;
+    activos7: number;
+    activos30: number;
+    pendientes: number;
+    bloqueados: number;
+    cursosHabilitados: number;
+    leccionesCompletadas: number;
+    segundosEstudio: number;
+    certificados: number;
+    progresoPromedio: number | null;
+  };
+  cursos: WorkspaceCourseSummary[];
+  alumnos: WorkspaceStudentSummary[];
+  /** Last 12 months, oldest first ("YYYY-MM"). */
+  certificadosPorMes: { mes: string; total: number }[];
+}
+
 export interface WorkspaceUserInput {
   nombre: string;
   apellido: string;
@@ -742,6 +802,17 @@ export const strapiApi = {
   },
 
   /** Every user of the admin's workspace (workspace_admin only). */
+  /** Learning summary of the admin's workspace (workspace_admin only). */
+  async getWorkspaceSummary(token: string): Promise<WorkspaceSummary> {
+    const response = await fetch(`${apiUrl()}/workspace-admin/resumen`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    });
+    const json = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(json?.error?.message || 'No se pudo cargar el resumen');
+    return json.data as WorkspaceSummary;
+  },
+
   async getWorkspaceUsers(token: string): Promise<WorkspaceUser[]> {
     const response = await fetch(`${apiUrl()}/workspace-admin/usuarios`, {
       headers: { Authorization: `Bearer ${token}` },

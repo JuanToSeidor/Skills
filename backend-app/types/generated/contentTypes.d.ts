@@ -1318,6 +1318,7 @@ export interface PluginUsersPermissionsUser
       'plugin::users-permissions.role'
     >;
     studyTime: Schema.Attribute.JSON;
+    ultimaActividad: Schema.Attribute.DateTime;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;

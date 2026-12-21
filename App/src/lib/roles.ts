@@ -47,6 +47,13 @@ export const ADMIN_PAGES = [
     roles: [ROLES.courseAdmin],
   },
   {
+    // Learning dashboard of the workspace: students, progress, study time, certificates.
+    label: 'Resumen',
+    icon: 'chartSimple',
+    path: '/campus/admin/resumen',
+    roles: [ROLES.workspaceAdmin],
+  },
+  {
     label: 'Usuarios',
     icon: 'users',
     path: '/campus/admin/usuarios',

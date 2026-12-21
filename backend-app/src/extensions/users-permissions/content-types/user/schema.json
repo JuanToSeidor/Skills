@@ -111,6 +111,9 @@
       "relation": "oneToMany",
       "target": "api::certificado.certificado",
       "mappedBy": "user"
+    },
+    "ultimaActividad": {
+      "type": "datetime"
     }
   }
 }

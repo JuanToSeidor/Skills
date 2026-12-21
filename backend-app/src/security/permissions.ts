@@ -115,6 +115,7 @@ const CERTIFICATE_ADMIN_ACTIONS: string[] = [
 
 /** Campus workspace admin endpoints, scoped to the admin's own workspace: only workspace_admin gets them. */
 const WORKSPACE_ADMIN_ACTIONS: string[] = [
+  'api::workspace-admin.workspace-admin.summary',
   'api::workspace-admin.workspace-admin.listUsers',
   'api::workspace-admin.workspace-admin.createUser',
   'api::workspace-admin.workspace-admin.updateUser',
