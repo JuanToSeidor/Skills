@@ -242,7 +242,8 @@ export default function UnifiedGameSession({
   const continueRef = useRef<HTMLDivElement>(null);
 
   // 1. Multiple Choice state
-  const [mcSelectedOptIdx, setMcSelectedOptIdx] = useState<number | null>(null);
+  // Selected options; more than one only in questions with several right answers.
+  const [mcSelected, setMcSelected] = useState<number[]>([]);
   const [mcIsChecked, setMcIsChecked] = useState(false);
   const [mcIsCorrect, setMcIsCorrect] = useState<boolean | null>(null);
 
@@ -340,7 +341,7 @@ export default function UnifiedGameSession({
     setShowContextCard(!isReviewPhase && currentStep.type === "crestone-simulation" && stepMarkdown(currentStep, "contexto") !== "");
 
     if (currentStep.type === "multiple-choice") {
-      setMcSelectedOptIdx(null);
+      setMcSelected([]);
       setMcIsChecked(false);
       setMcIsCorrect(null);
     } else if (currentStep.type === "fill-blanks") {
@@ -518,14 +519,30 @@ export default function UnifiedGameSession({
   // ----------------------------------------------------
 
   // 1. Multiple Choice Interaction
+  // Several right answers: the student marks them all, then checks. One right answer: a click answers.
+  const mcCorrectCount =
+    currentStep?.type === "multiple-choice" ? (currentStep.data as Question).opciones.filter((o) => o.esCorrecta).length : 0;
+  const mcIsMulti = mcCorrectCount > 1;
+
   const handleMcOptionSelect = (idx: number) => {
     if (mcIsChecked || gameOver) return;
+    if (mcIsMulti) {
+      setMcSelected((prev) => (prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]));
+      return;
+    }
+    checkMcAnswer([idx]);
+  };
 
-    setMcSelectedOptIdx(idx);
+  /** Right only when the selection is exactly the set of right options. */
+  const checkMcAnswer = (selected: number[]) => {
+    if (mcIsChecked || gameOver || selected.length === 0) return;
+    setMcSelected(selected);
     setMcIsChecked(true);
 
     const question = currentStep.data as Question;
-    const correct = question.opciones[idx].esCorrecta ?? false;
+    const correct =
+      selected.every((i) => question.opciones[i]?.esCorrecta) &&
+      question.opciones.every((o, i) => !o.esCorrecta || selected.includes(i));
     setMcIsCorrect(correct);
 
     if (correct) {
@@ -969,11 +986,22 @@ export default function UnifiedGameSession({
 
       {/* 1. Multiple Choice Renderer */}
       {!showContextCard && currentStep.type === "multiple-choice" && (
-        <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${shakeActive ? "animate-shake" : ""}`}>
+        <div className="flex flex-col gap-4">
+        {mcIsMulti && (
+          <p className="text-sm font-bold text-info-main">
+            Esta pregunta tiene {mcCorrectCount} respuestas correctas: márcalas todas y pulsa Comprobar.
+          </p>
+        )}
+        <div
+          role={mcIsMulti ? "group" : undefined}
+          aria-label={mcIsMulti ? `Marca las ${mcCorrectCount} respuestas correctas` : undefined}
+          className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${shakeActive ? "animate-shake" : ""}`}
+        >
           {(currentStep.data as Question).opciones.map((option, idx) => {
-            const isSelected = mcSelectedOptIdx === idx;
-            const showAsIncorrect = mcIsChecked && isSelected && !mcIsCorrect;
-            const showAsCorrect = mcIsChecked && ((isSelected && mcIsCorrect) || (option.esCorrecta && isSelected));
+            const isSelected = mcSelected.includes(idx);
+            // Each selected option shows whether it was right; a partial answer still fails as a whole.
+            const showAsIncorrect = mcIsChecked && isSelected && !option.esCorrecta;
+            const showAsCorrect = mcIsChecked && isSelected && Boolean(option.esCorrecta);
             // Course rule: after a wrong answer, the right option(s) light up too.
             const isRevealed = revealCorrectAnswer && mcIsChecked && mcIsCorrect === false && !isSelected && Boolean(option.esCorrecta);
 
@@ -982,6 +1010,7 @@ export default function UnifiedGameSession({
                 key={idx}
                 disabled={mcIsChecked || gameOver}
                 onClick={() => handleMcOptionSelect(idx)}
+                aria-pressed={mcIsMulti ? isSelected : undefined}
                 className={`flex items-center gap-4 p-4 rounded-2xl border-2 text-left cursor-pointer transition-all duration-200 select-none shadow-sm w-full ${
                   showAsCorrect || isRevealed
                     ? "bg-emerald-50 border-emerald-500 text-emerald-800"
@@ -1004,8 +1033,8 @@ export default function UnifiedGameSession({
                   }`}
                 >
                   {mcIsChecked && isSelected ? (
-                    mcIsCorrect ? renderIcon("check") : renderIcon("x")
-                  ) : isRevealed ? (
+                    option.esCorrecta ? renderIcon("check") : renderIcon("x")
+                  ) : isRevealed || (mcIsMulti && isSelected) ? (
                     renderIcon("check")
                   ) : (
                     renderIcon(option.icono)
@@ -1018,6 +1047,19 @@ export default function UnifiedGameSession({
               </button>
             );
           })}
+        </div>
+        {mcIsMulti && !pendingResult && (
+          <div className="w-full max-w-xs mx-auto">
+            <Button
+              variant={mcIsChecked ? "success" : mcSelected.length > 0 ? "info" : "default"}
+              className="w-full py-3.5 text-base font-bold shadow-md"
+              disabled={mcSelected.length === 0 || mcIsChecked}
+              onClick={() => checkMcAnswer(mcSelected)}
+            >
+              {mcIsChecked ? "Comprobado" : "Comprobar"}
+            </Button>
+          </div>
+        )}
         </div>
       )}
 

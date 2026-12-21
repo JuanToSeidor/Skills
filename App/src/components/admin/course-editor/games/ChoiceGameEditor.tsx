@@ -43,6 +43,12 @@ export function ChoiceGameEditor({ preguntas, onChange, readOnly, withExtras }: 
             )}
           </div>
 
+          {withExtras && question.opciones.filter((o) => o.esCorrecta).length > 1 && (
+            <p className="text-sm text-info-hard">
+              Varias respuestas correctas: el alumno debe marcarlas todas y pulsar «Comprobar» para acertar.
+            </p>
+          )}
+
           <div className="grid grid-cols-1 gap-x-2.5 gap-y-[18px] pb-2 sm:grid-cols-2">
             {question.opciones.map((option, oIndex) => (
               <OptionCard key={oIndex} active={option.esCorrecta} compact>
