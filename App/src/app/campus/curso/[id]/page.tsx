@@ -3,8 +3,9 @@
 import { backendUrl } from "@/lib/backendUrl";
 import React, { use, useEffect, useState, useRef, useMemo } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Chip } from "caralstable";
+import { CaralIcon } from "iconcaral2";
 import { useAuth } from "@/context/AuthContext";
 import TimeAttackGame from "@/components/campus/TimeAttackGame";
 import UnifiedGameSession from "@/components/campus/UnifiedGameSession";
@@ -13,6 +14,7 @@ import Journey, { buildLessonsTree } from "@/components/campus/Journey";
 import { strapiApi, LivesState } from "@/lib/api";
 import { mergeProgress, readCompletedLessons, readStudyTime, writeCompletedLessons, writeStudyTime } from "@/lib/progress";
 import { DEFAULT_COURSE_RULES, resolveCourseRules, type CourseRules } from "@/lib/courseRules";
+import { hasRole, ROLES } from "@/lib/roles";
 
 interface Lesson {
   id: number;
@@ -87,6 +89,11 @@ export default function CoursePlayerPage({
 
   const { token, user, syncExp } = useAuth();
   const router = useRouter();
+  /**
+   * Course editor preview (?preview=1, course admins only): the saved drafts, every lesson
+   * unlocked, no lives lost and nothing saved (progress, study time, XP).
+   */
+  const isPreview = useSearchParams().get("preview") === "1" && hasRole(user, [ROLES.courseAdmin]);
 
   const [course, setCourse] = useState<Course | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
@@ -135,7 +142,7 @@ export default function CoursePlayerPage({
 
   // Track study time spent on the active lesson
   useEffect(() => {
-    if (!activeLesson || !token) return;
+    if (!activeLesson || !token || isPreview) return;
 
     lessonStartTimeRef.current = Date.now();
     const currentLessonId = activeLesson.documentId;
@@ -177,11 +184,11 @@ export default function CoursePlayerPage({
         console.error('Failed to sync progression to backend:', err);
       });
     };
-  }, [activeLesson?.id, courseIdStr, token, user?.id]);
+  }, [activeLesson?.id, courseIdStr, token, user?.id, isPreview]);
 
   // Sync progression from backend on mount/initialization when token & user are ready
   useEffect(() => {
-    if (!token || !user?.id) return;
+    if (!token || !user?.id || isPreview) return;
 
     const syncProgressFromBackend = async () => {
       try {
@@ -229,11 +236,11 @@ export default function CoursePlayerPage({
     };
 
     syncProgressFromBackend();
-  }, [token, user?.id]);
+  }, [token, user?.id, isPreview]);
 
   // Save course progress percentage to localStorage whenever lessons or completedLessons change
   useEffect(() => {
-    if (!lessons.length || !user?.id) return;
+    if (!lessons.length || !user?.id || isPreview) return;
 
     const uId = user.id;
     const courseLessons = lessons.filter(l => l.id !== -1);
@@ -243,7 +250,7 @@ export default function CoursePlayerPage({
     const percentage = Math.round((completedCourseLessons.length / courseLessons.length) * 100);
 
     localStorage.setItem(`course_progress_${uId}_${courseId}`, percentage.toString());
-  }, [completedLessons, lessons, courseId, user?.id]);
+  }, [completedLessons, lessons, courseId, user?.id, isPreview]);
 
   // Video player states
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -361,14 +368,14 @@ export default function CoursePlayerPage({
     const uId = user?.id || 'guest';
 
     const section = sectionDocIdOf(activeLesson);
-    if (token && section) {
+    if (token && section && !isPreview) {
       strapiApi.getLives(token, section)
         .then(applyLives)
         .catch((err) => console.error('Failed to load lives:', err));
     }
 
-    // Load completed lessons list
-    setCompletedLessons(readCompletedLessons(uId));
+    // Load completed lessons list (the preview keeps its own, in memory)
+    if (!isPreview) setCompletedLessons(readCompletedLessons(uId));
 
     // Reset override and lesson completion
     setShowTheoryOverride(false);
@@ -386,6 +393,10 @@ export default function CoursePlayerPage({
   // Mark lesson as completed
   const completeLesson = (lesson: Lesson) => {
     if (lesson.id === -1) return; // course intro pseudo-lesson
+    if (isPreview) {
+      setCompletedLessons((prev) => (prev.includes(lesson.documentId) ? prev : [...prev, lesson.documentId]));
+      return;
+    }
     const uId = user?.id || 'guest';
     const completed = readCompletedLessons(uId);
 
@@ -432,7 +443,7 @@ export default function CoursePlayerPage({
 
     // 2. Ask the server for a free recharge (it enforces "not full" and the daily limit)
     const section = sectionDocIdOf(activeLesson);
-    if (!token || !section || sectionHearts >= 5) return;
+    if (!token || !section || sectionHearts >= 5 || isPreview) return;
 
     strapiApi.rechargeLives(token, section)
       .then((state) => {
@@ -480,7 +491,7 @@ export default function CoursePlayerPage({
   // Heart deduction function
   const handleDeductHeart = () => {
     const section = sectionDocIdOf(activeLesson);
-    if (!section || !token) return;
+    if (!section || !token || isPreview) return;
 
     // Optimistic update so the game reacts instantly; the server's answer wins.
     const newHearts = Math.max(0, sectionHearts - 1);
@@ -506,7 +517,7 @@ export default function CoursePlayerPage({
         const baseUrl = backendUrl();
 
         // 1. Fetch course details
-        const courseRes = await fetch(`${baseUrl}/api/cursos/${courseId}?populate=*`, {
+        const courseRes = await fetch(`${baseUrl}/api/cursos/${courseId}?populate=*${isPreview ? "&status=draft" : ""}`, {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store"
         });
@@ -545,7 +556,7 @@ export default function CoursePlayerPage({
         }
 
         // 2. Fetch lessons linked to this course (populating Juego dynamic zone deeply)
-        const lessonsRes = await fetch(`${baseUrl}/api/lecciones?filters[cursos][documentId][$eq]=${courseId}&populate[0]=leccione&populate[1]=cursos&populate[2]=Video&populate[3]=Juego&populate[4]=Juego.preguntas&populate[5]=Juego.preguntas.opciones&populate[6]=Juego.parejas&populate[7]=Juego.Audio`, {
+        const lessonsRes = await fetch(`${baseUrl}/api/lecciones?filters[cursos][documentId][$eq]=${courseId}&populate[0]=leccione&populate[1]=cursos&populate[2]=Video&populate[3]=Juego&populate[4]=Juego.preguntas&populate[5]=Juego.preguntas.opciones&populate[6]=Juego.parejas&populate[7]=Juego.Audio${isPreview ? "&status=draft" : ""}`, {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store"
         });
@@ -643,7 +654,7 @@ export default function CoursePlayerPage({
     };
 
     fetchCourseData();
-  }, [courseId, token]);
+  }, [courseId, token, isPreview]);
 
   // Auto-expand parents when search query matches any child
   useEffect(() => {
@@ -738,7 +749,7 @@ export default function CoursePlayerPage({
   const handleLessonSelect = (lesson: Lesson) => {
     const mainIndex = lessons.findIndex((l) => l.id === lesson.id);
     const prevLessonInMain = mainIndex > 0 ? lessons[mainIndex - 1] : null;
-    const isLocked = mainIndex > 0 && prevLessonInMain !== null && prevLessonInMain.id !== -1 && !completedLessons.includes(prevLessonInMain.documentId);
+    const isLocked = !isPreview && mainIndex > 0 && prevLessonInMain !== null && prevLessonInMain.id !== -1 && !completedLessons.includes(prevLessonInMain.documentId);
 
     if (isLocked) {
       // Jumping to the certificate is a trap only when the course sanctions it (General tab rule).
@@ -975,7 +986,31 @@ export default function CoursePlayerPage({
   }
 
   return (
-    <div className="bg-slate-100 flex items-stretch relative h-screen w-screen overflow-hidden font-sans">
+    <div className={`bg-slate-100 flex items-stretch relative h-screen w-screen overflow-hidden font-sans ${isPreview ? "pt-9" : ""}`}>
+      {/* Course admin preview: a strip above the whole player (its height is the pt-9 above). */}
+      {isPreview && (
+        <div
+          role="status"
+          className="absolute inset-x-0 top-0 z-30 flex h-9 items-center justify-center gap-2 bg-amber-400 px-4 text-xs font-bold text-amber-950 shadow-sm"
+        >
+          <span className="rounded bg-amber-950 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-amber-300">Admin</span>
+          <span>Modo preview de administrador</span>
+          <span className="hidden font-medium sm:inline">· todo desbloqueado, sin vidas y sin guardar progreso</span>
+          <button
+            type="button"
+            onClick={() => {
+              // The Preview button opened this tab, so it may close it; opened by hand, go back to the editor.
+              window.close();
+              setTimeout(() => router.push(`/campus/admin/cursos/${encodeURIComponent(courseId)}`), 150);
+            }}
+            aria-label="Cerrar modo preview"
+            title="Cerrar modo preview"
+            className="absolute right-2 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-amber-950 transition-colors hover:bg-amber-950/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-950"
+          >
+            <CaralIcon name="x" size={18} color="currentColor" />
+          </button>
+        </div>
+      )}
       {showPunishment && (
         <div className="fixed inset-0 z-[100] bg-black flex items-center justify-center p-4">
           <div className="max-w-2xl w-full bg-slate-900 rounded-3xl overflow-hidden border border-[#93d9b4] shadow-2xl shadow-[#93d9b4] flex flex-col items-center">
@@ -1155,7 +1190,7 @@ export default function CoursePlayerPage({
                     const isCompleted = lesson.id === -1 || completedLessons.includes(lesson.documentId);
                     const mainIndex = lessons.findIndex((l) => l.id === lesson.id);
                     const prevLessonInMain = mainIndex > 0 ? lessons[mainIndex - 1] : null;
-                    const isLocked = mainIndex > 0 && prevLessonInMain !== null && prevLessonInMain.id !== -1 && !completedLessons.includes(prevLessonInMain.documentId);
+                    const isLocked = !isPreview && mainIndex > 0 && prevLessonInMain !== null && prevLessonInMain.id !== -1 && !completedLessons.includes(prevLessonInMain.documentId);
                     const depth = lesson.depth || 0;
                     const numText = lessonNumberMap.get(lesson.id) || `${idx + 1}`;
 
@@ -1337,7 +1372,7 @@ export default function CoursePlayerPage({
           : "max-w-5xl px-4 md:px-6 py-8 flex flex-col gap-8"
           }`}>
 
-          {activeLesson && (activeTimeAttackGame || activeGames.length > 0) && sectionHearts === 0 && !showTheoryOverride ? (
+          {activeLesson && (activeTimeAttackGame || activeGames.length > 0) && sectionHearts === 0 && !showTheoryOverride && !isPreview ? (
             <LockoutView />
           ) : activeLesson && activeTimeAttackGame && !showTheoryOverride ? (
             <TimeAttackGame

@@ -53,8 +53,15 @@ interface EditorShellProps {
   onToggleSidebar: () => void;
   /** Toolbar content after the sidebar button (e.g. tabs). */
   toolbar?: ReactNode;
-  isPreview: boolean;
-  onTogglePreview: () => void;
+  /** In-place preview: Preview toggles to "Editar". Left out when `previewHref` is given. */
+  isPreview?: boolean;
+  onTogglePreview?: () => void;
+  /**
+   * Preview in a new tab instead of in place. null: nothing to preview yet (the button is
+   * disabled with `previewUnavailable` as its hint).
+   */
+  previewHref?: string | null;
+  previewUnavailable?: string;
   onSave: () => void;
   isSaving: boolean;
   children: ReactNode;
@@ -72,8 +79,10 @@ export function EditorShell({
   showSidebar,
   onToggleSidebar,
   toolbar,
-  isPreview,
+  isPreview = false,
   onTogglePreview,
+  previewHref,
+  previewUnavailable,
   onSave,
   isSaving,
   children,
@@ -109,9 +118,21 @@ export function EditorShell({
           />
           {toolbar}
           <div className="flex flex-1 items-center justify-end gap-2.5">
-            <Button variant="ghost" className="border border-neutral-800" aria-pressed={isPreview} onClick={onTogglePreview}>
-              {isPreview ? "Editar" : "Preview"}
-            </Button>
+            {previewHref !== undefined ? (
+              <Button
+                variant="ghost"
+                className="border border-neutral-800"
+                disabled={!previewHref}
+                title={previewHref ? "Abre una pestaña nueva con lo último que guardaste" : previewUnavailable}
+                onClick={() => previewHref && window.open(previewHref, "_blank", "noopener")}
+              >
+                Preview
+              </Button>
+            ) : (
+              <Button variant="ghost" className="border border-neutral-800" aria-pressed={isPreview} onClick={onTogglePreview}>
+                {isPreview ? "Editar" : "Preview"}
+              </Button>
+            )}
             <Button variant="info" onClick={onSave} disabled={isSaving}>
               {isSaving ? "Guardando…" : "Guardar"}
             </Button>

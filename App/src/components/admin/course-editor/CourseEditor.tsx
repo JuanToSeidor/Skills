@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Tabs } from "caralstable";
+import { Alert, Button, Tabs } from "caralstable";
 import { RoleGuard } from "@/components/RoleGuard";
 import CertificateViewer from "@/components/CertificateViewer";
 import { useAuth } from "@/context/AuthContext";
@@ -143,7 +143,8 @@ function CourseForm({ course, initialTab, onImported }: CourseFormProps) {
   const [marcas, setMarcas] = useState<Marca[]>([]);
   const [activeTab, setActiveTab] = useState<number>(initialTab ? TAB_BY_NAME[initialTab] : Tab.Intro);
   const [showGeneral, setShowGeneral] = useState(true);
-  const [isPreview, setIsPreview] = useState(false);
+  // Certificate tab: the sample certificate (with the unsaved data) instead of its editor.
+  const [showCertificateSample, setShowCertificateSample] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -340,36 +341,41 @@ function CourseForm({ course, initialTab, onImported }: CourseFormProps) {
           />
         }
         toolbar={<Tabs tabs={TABS} activeIndex={activeTab} onChange={setActiveTab} />}
-        isPreview={isPreview}
-        onTogglePreview={() => setIsPreview((v) => !v)}
+        previewHref={course ? `/campus/curso/${encodeURIComponent(course.documentId)}?preview=1` : null}
+        previewUnavailable="Guarda el curso para poder verlo"
         onSave={handleSave}
         isSaving={isSaving}
       >
           {activeTab === Tab.Intro && (
             <>
-              {(!isPreview || video) && (
-                <FileDropzone
+              <FileDropzone
                   label="Cargar o arrastrar Video Introduccion"
                   accept="video/*"
                   value={video}
                   onChange={setVideo}
                   size="lg"
-                  disabled={isPreview || isSaving}
+                  disabled={isSaving}
                 />
-              )}
               <div className="flex w-full flex-1 flex-col items-center p-2.5">
                 <div className="flex w-full max-w-[750px] flex-col gap-2.5 py-2.5">
                   <h2 className="text-[30px] font-semibold leading-[35px] tracking-[-0.225px] text-neutral-900">
                     {general.titulo.trim() || "Nombre del curso"}
                   </h2>
-                  <MarkdownEditor onChange={setContenido} initialMarkdown={contenido} readOnly={isPreview || isSaving} />
+                  <MarkdownEditor onChange={setContenido} initialMarkdown={contenido} readOnly={isSaving} />
                 </div>
               </div>
             </>
           )}
 
+          {activeTab === Tab.Certificate && (
+            <div className="flex justify-end">
+              <Button variant="ghost" className="border border-neutral-800" aria-pressed={showCertificateSample} onClick={() => setShowCertificateSample((v) => !v)}>
+                {showCertificateSample ? "Editar certificado" : "Ver muestra"}
+              </Button>
+            </div>
+          )}
           {activeTab === Tab.Certificate &&
-            (isPreview ? (
+            (showCertificateSample ? (
               <CertificateViewer
                 certificate={previewCertificate(general.titulo, certificadoConfig, selectedMarca)}
                 studentName="Nombre Persona"
@@ -392,7 +398,7 @@ function CourseForm({ course, initialTab, onImported }: CourseFormProps) {
             <CourseRulesPanel
               rules={reglas}
               onChange={(patch) => setReglas((prev) => ({ ...prev, ...patch }))}
-              disabled={isPreview || isSaving}
+              disabled={isSaving}
             />
           )}
 
@@ -427,7 +433,6 @@ function CourseForm({ course, initialTab, onImported }: CourseFormProps) {
                 onOpenIntro={() => setActiveTab(Tab.Intro)}
                 edits={lessonEdits}
                 onEdit={(id, patch) => setLessonEdits((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }))}
-                readOnly={isPreview}
                 disabled={isSaving}
                 lessonHref={(id) => `${LIST_PATH}/${course.documentId}/lecciones/${id}`}
                 newSubmoduleHref={(id) => `${LIST_PATH}/${course.documentId}/lecciones/nueva?padre=${encodeURIComponent(id)}`}

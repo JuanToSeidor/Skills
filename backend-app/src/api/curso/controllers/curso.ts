@@ -8,6 +8,7 @@
 import { factories } from '@strapi/strapi';
 import { andFilters, courseScopeFilter, getUserWorkspaceDocId } from '../../../security/scope';
 import { ROLE_TYPES } from '../../../security/roles';
+import { canPreviewDrafts } from '../../../security/preview';
 import { JUEGO_POPULATE, LESSON_TYPES, lessonType, toAdminGame, toDynamicZone, type LessonType } from '../../../course-admin/lesson-games';
 import { sanitizeCertificadoConfig, sanitizeReglas } from '../../../course-admin/course-fields';
 import { buildCourseFile, parseCourseFile, type CourseImport } from '../../../course-admin/course-import';
@@ -50,10 +51,12 @@ export default factories.createCoreController(UID, ({ strapi }) => ({
     const sanitizedQuery: any = await this.sanitizeQuery(ctx);
     const workspaceDocId = await getUserWorkspaceDocId(strapi, user.id);
 
+    // Course editor preview: a course admin reads the saved draft of any course.
+    const preview = await canPreviewDrafts(strapi, ctx, user);
     const entity = await strapi.documents(UID).findFirst({
       ...sanitizedQuery,
-      status: 'published',
-      filters: { documentId: ctx.params.id, ...courseScopeFilter(user.id, workspaceDocId) },
+      status: preview ? 'draft' : 'published',
+      filters: preview ? { documentId: ctx.params.id } : { documentId: ctx.params.id, ...courseScopeFilter(user.id, workspaceDocId) },
     });
     if (!entity) return ctx.notFound();
 
