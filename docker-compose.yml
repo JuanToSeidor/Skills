@@ -11,6 +11,8 @@
 #                        Strapi secrets (keep the same values across deploys)
 #   PROXY_NETWORK        Docker network of Nginx Proxy Manager (shared with the other stacks)
 #   BACKEND_PORT / FRONTEND_PORT   Optional host ports (1337 / 3000)
+#   BACKUP_HOUR_UTC      Optional, hour of the daily backup in UTC (default 6)
+#   BACKUP_KEEP_DAILY / BACKUP_KEEP_BOOT   Optional, how many backups to keep (14 / 10)
 #
 # Nginx Proxy Manager reaches the containers through PROXY_NETWORK by their aliases:
 #   skills.<domain>      -> http://skills-frontend:3000
@@ -19,6 +21,12 @@
 services:
   backend:
     image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME}/skills-backend:${IMAGE_TAG:-latest}
+    # Copies the database before Strapi starts, because starting applies schema changes
+    # (a removed or renamed field loses its data). A failed backup does not stop the start.
+    command:
+      - sh
+      - -c
+      - timeout 120 node scripts/backup.js boot || echo "[backup] WARNING - starting without a boot backup"; exec npm run start
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
@@ -34,6 +42,7 @@ services:
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY}
       DATABASE_CLIENT: sqlite
       DATABASE_FILENAME: .tmp/data.db
+      BACKUP_KEEP_BOOT: ${BACKUP_KEEP_BOOT:-10}
     ports:
       - "${BACKEND_PORT:-1337}:1337"
     networks:
@@ -44,12 +53,36 @@ services:
       # SQLite database and uploaded media survive redeploys.
       - skills-db:/opt/app/.tmp
       - skills-uploads:/opt/app/public/uploads
+      - skills-backups:/backups
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:1337/_health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 12
       start_period: 40s
+    restart: unless-stopped
+
+  # Daily copy of the database and the uploaded media (backend-app/scripts/backup.js).
+  # Same server, so it does not protect against losing the server itself.
+  backup:
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME}/skills-backend:${IMAGE_TAG:-latest}
+    command: ["node", "scripts/backup.js", "serve"]
+    environment:
+      DATABASE_FILENAME: .tmp/data.db
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-6}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-14}
+    volumes:
+      # Writable so a backup can be restored from this container's console.
+      - skills-db:/opt/app/.tmp
+      - skills-uploads:/opt/app/public/uploads
+      - skills-backups:/backups
+    # "unhealthy" in Portainer = no successful backup in the last 26 hours.
+    healthcheck:
+      test: ["CMD", "node", "scripts/backup.js", "check"]
+      interval: 5m
+      timeout: 15s
+      retries: 2
+      start_period: 30m
     restart: unless-stopped
 
   frontend:
@@ -76,3 +109,4 @@ networks:
 volumes:
   skills-db:
   skills-uploads:
+  skills-backups:
