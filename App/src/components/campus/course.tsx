@@ -5,14 +5,16 @@ import { useRouter } from "next/navigation";
 import { Button, Drawer } from "caralstable";
 import { useAuth } from "@/context/AuthContext";
 import Journey, { buildLessonsTree } from "@/components/campus/Journey";
+import CourseCoverFallback from "@/components/campus/CourseCoverFallback";
 import { fetchAllPages } from "@/lib/fetchAllPages";
+import { lessonsLabel, type LessonSummary } from "@/lib/lessonCount";
 
 // Define the shape of a course received from Strapi
 interface Course {
   id: string | number;
   title: string;
   description: string;
-  backgroundImage: string; // URL to thumbnail image
+  backgroundImage: string; // URL to thumbnail image; empty shows the default cover
   mapUrl?: string; // optional path map URL
   duration?: string; // optional total duration
 }
@@ -22,14 +24,11 @@ interface CoursecampusProps {
   progress?: number;
   isAvailable?: boolean;
   onStartCourse?: () => void;
-  /** Lessons of the course (modules and submodules); left out while unknown. */
-  lessonCount?: number;
+  /** Lessons of the course and whether it has an exam; left out while unknown. */
+  lessonSummary?: LessonSummary;
   /** Never published (course admins only): opens in preview instead of starting. */
   isDraft?: boolean;
 }
-
-/** "1 lección", "12 lecciones". */
-const lessonsLabel = (count: number) => `${count} ${count === 1 ? "lección" : "lecciones"}`;
 
 function BookIcon({ className }: { className: string }) {
   return (
@@ -39,7 +38,7 @@ function BookIcon({ className }: { className: string }) {
   );
 }
 
-export default function Coursecampus({ course, progress = 0, isAvailable = false, onStartCourse, lessonCount, isDraft = false }: CoursecampusProps) {
+export default function Coursecampus({ course, progress = 0, isAvailable = false, onStartCourse, lessonSummary, isDraft = false }: CoursecampusProps) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [lessons, setLessons] = useState<any[]>([]);
   const [completedLessons, setCompletedLessons] = useState<string[]>([]);
@@ -128,22 +127,27 @@ export default function Coursecampus({ course, progress = 0, isAvailable = false
         onClick={handlePlay}
       >
         <div
-          className="h-[200px] w-full flex flex-col justify-between p-3 relative"
-          style={{
-            backgroundImage: `url(${course.backgroundImage})`,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-          }}
+          className="h-[200px] w-full flex flex-col justify-between p-3 relative overflow-hidden"
+          style={
+            course.backgroundImage
+              ? {
+                  backgroundImage: `url(${course.backgroundImage})`,
+                  backgroundSize: "cover",
+                  backgroundPosition: "center",
+                }
+              : undefined
+          }
         >
+          {!course.backgroundImage && <CourseCoverFallback />}
           {isDraft && (
-            <span className="self-start rounded-md bg-amber-400 px-2 py-1 text-xs font-bold text-amber-950 shadow-sm">Borrador</span>
+            <span className="relative self-start rounded-md bg-amber-400 px-2 py-1 text-xs font-bold text-amber-950 shadow-sm">Borrador</span>
           )}
           {!isAvailable && (
             <Button
               variant="ghost"
               iconName="dots"
               isIconButton
-              className="text-slate-700 bg-white/80 border border-slate-200/50 hover:bg-white hover:text-slate-900 h-10 w-10 shadow-sm backdrop-blur-sm self-end rounded-lg transition-all duration-200"
+              className="relative text-slate-700 bg-white/80 border border-slate-200/50 hover:bg-white hover:text-slate-900 h-10 w-10 shadow-sm backdrop-blur-sm self-end rounded-lg transition-all duration-200"
               size="lg"
               onClick={(e) => {
                 e.stopPropagation();
@@ -156,10 +160,10 @@ export default function Coursecampus({ course, progress = 0, isAvailable = false
         <div className="flex flex-col py-4 px-3.5 bg-[color:var(--container)] border-t border-slate-50">
           <h1 className="text-xl font-bold text-slate-800 group-hover:text-info-main transition-colors duration-200 line-clamp-1">{course.title}</h1>
           <p className="text-sm text-slate-500 mt-1 line-clamp-2 min-h-[40px]">{course.description}</p>
-          {lessonCount !== undefined && (
+          {lessonSummary && (
             <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-slate-600">
               <BookIcon className="w-4 h-4 text-info-main" />
-              <span>{lessonsLabel(lessonCount)}</span>
+              <span>{lessonsLabel(lessonSummary)}</span>
             </div>
           )}
           
@@ -200,7 +204,13 @@ export default function Coursecampus({ course, progress = 0, isAvailable = false
         <div className="flex flex-col gap-6 h-full overflow-y-auto pr-1">
           {/* Course Info Summary */}
           <div className="flex flex-col md:flex-row gap-4 bg-slate-50 border border-slate-150 p-4 rounded-2xl">
-            <img src={course.backgroundImage} className="w-full md:w-36 h-24 object-cover rounded-xl shrink-0" alt="" />
+            {course.backgroundImage ? (
+              <img src={course.backgroundImage} className="w-full md:w-36 h-24 object-cover rounded-xl shrink-0" alt="" />
+            ) : (
+              <div className="relative w-full md:w-36 h-24 rounded-xl overflow-hidden shrink-0">
+                <CourseCoverFallback />
+              </div>
+            )}
             <div className="flex-1 flex flex-col justify-between min-w-0">
               <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">{course.description}</p>
               <div className="flex items-center justify-between gap-4 mt-2">
@@ -209,10 +219,10 @@ export default function Coursecampus({ course, progress = 0, isAvailable = false
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                   </svg>
                   <span className="text-xs font-bold text-slate-700">{course.duration ?? "3h 45m"}</span>
-                  {lessonCount !== undefined && (
+                  {lessonSummary && (
                     <>
                       <BookIcon className="ml-2 w-4 h-4 text-info-main" />
-                      <span className="text-xs font-bold text-slate-700">{lessonsLabel(lessonCount)}</span>
+                      <span className="text-xs font-bold text-slate-700">{lessonsLabel(lessonSummary)}</span>
                     </>
                   )}
                 </div>
