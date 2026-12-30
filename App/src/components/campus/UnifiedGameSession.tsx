@@ -1176,16 +1176,20 @@ export default function UnifiedGameSession({
 
       {/* 3. Matching Pairs Renderer */}
       {!showContextCard && !pendingResult && currentStep.type === "matching" && (
-        <div className="grid grid-cols-2 gap-6 md:gap-8 animate-fade-in">
+        // Both columns share the grid rows, so a card with a long text grows and its row stays aligned.
+        <div
+          className="grid grid-cols-2 grid-flow-col gap-x-6 md:gap-x-8 gap-y-4 animate-fade-in"
+          style={{ gridTemplateRows: `auto repeat(${matActiveConcepts.length}, auto)` }}
+        >
           {/* Left Column: Concepts */}
-          <div className="flex flex-col gap-4">
+          <div className="contents">
             <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 text-center mb-1">Conceptos</h3>
             {matActiveConcepts.map((item, idx) => {
               if (!item) {
                 return (
                   <div
                     key={`concept-empty-${idx}`}
-                    className="h-16 md:h-20 border border-dashed border-slate-100 rounded-2xl bg-slate-50/30 opacity-50"
+                    className="min-h-16 md:min-h-20 border border-dashed border-slate-100 rounded-2xl bg-slate-50/30 opacity-50"
                   />
                 );
               }
@@ -1201,7 +1205,7 @@ export default function UnifiedGameSession({
                   key={`concept-${item.id}`}
                   onClick={() => handleMatConceptSelect(item.id)}
                   disabled={isFading}
-                  className={`flex items-center gap-3 md:gap-4 p-3 md:p-4 h-16 md:h-20 rounded-2xl border-2 text-left cursor-pointer transition-all duration-300 select-none shadow-sm w-full ${isFading ? "opacity-0 scale-95 translate-x-4 pointer-events-none" : ""} ${isSuccess
+                  className={`flex items-center gap-3 md:gap-4 p-3 md:p-4 min-h-16 md:min-h-20 rounded-2xl border-2 text-left cursor-pointer transition-all duration-300 select-none shadow-sm w-full ${isFading ? "opacity-0 scale-95 translate-x-4 pointer-events-none" : ""} ${isSuccess
                       ? "bg-emerald-50 border-emerald-500 text-emerald-800 scale-[1.02] animate-bounce"
                       : isHint
                         ? "bg-emerald-50 border-emerald-500 border-dashed text-emerald-800"
@@ -1224,7 +1228,7 @@ export default function UnifiedGameSession({
                   >
                     {renderIcon(item.icono)}
                   </div>
-                  <span className="font-bold text-sm md:text-base text-neutral-800 flex-1 truncate line-clamp-2 white-space-normal">
+                  <span className="font-bold text-sm md:text-base text-neutral-800 leading-snug flex-1 min-w-0 break-words">
                     {item.text}
                   </span>
                 </button>
@@ -1233,14 +1237,14 @@ export default function UnifiedGameSession({
           </div>
 
           {/* Right Column: Definitions */}
-          <div className="flex flex-col gap-4">
+          <div className="contents">
             <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 text-center mb-1">Definiciones</h3>
             {matActiveDefinitions.map((item, idx) => {
               if (!item) {
                 return (
                   <div
                     key={`def-empty-${idx}`}
-                    className="h-16 md:h-20 border border-dashed border-slate-100 rounded-2xl bg-slate-50/30 opacity-50"
+                    className="min-h-16 md:min-h-20 border border-dashed border-slate-100 rounded-2xl bg-slate-50/30 opacity-50"
                   />
                 );
               }
@@ -1256,7 +1260,7 @@ export default function UnifiedGameSession({
                   key={`def-${item.id}`}
                   onClick={() => handleMatDefinitionSelect(item.id)}
                   disabled={isFading}
-                  className={`flex items-center p-3 md:p-4 h-16 md:h-20 rounded-2xl border-2 text-left cursor-pointer transition-all duration-300 select-none shadow-sm w-full ${isFading ? "opacity-0 scale-95 -translate-x-4 pointer-events-none" : ""} ${isSuccess
+                  className={`flex items-center p-3 md:p-4 min-h-16 md:min-h-20 rounded-2xl border-2 text-left cursor-pointer transition-all duration-300 select-none shadow-sm w-full ${isFading ? "opacity-0 scale-95 -translate-x-4 pointer-events-none" : ""} ${isSuccess
                       ? "bg-emerald-50 border-emerald-500 text-emerald-800 scale-[1.02] animate-bounce"
                       : isHint
                         ? "bg-emerald-50 border-emerald-500 border-dashed text-emerald-800"
@@ -1267,7 +1271,7 @@ export default function UnifiedGameSession({
                           : "bg-white hover:bg-slate-50 border-slate-200 text-neutral-700 hover:border-slate-300"
                     }`}
                 >
-                  <span className="font-semibold text-xs md:text-sm text-neutral-700 leading-snug flex-1 overflow-hidden line-clamp-3">
+                  <span className="font-semibold text-xs md:text-sm text-neutral-700 leading-snug flex-1 min-w-0 break-words">
                     {item.text}
                   </span>
                 </button>
