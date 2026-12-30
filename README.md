@@ -10,13 +10,15 @@ Monorepo of the Skills training platform (SEIDOR Analytics).
 ## Local development
 
 ```bash
-# Backend: http://localhost:1337 (admin panel at /admin)
-cd backend-app && cp .env.example .env   # first time: fill in the secrets
-npm install && npm run develop
+# First time only: install both projects, then fill in the secrets of backend-app/.env
+npm run setup
+cp backend-app/.env.example backend-app/.env
 
-# Frontend: http://localhost:3000
-cd App && npm install && npm run dev
+# Backend (http://localhost:1337, admin panel at /admin) and frontend (http://localhost:3000)
+npm run dev
 ```
+
+`Ctrl+C` stops both. To run only one of them: `npm run dev:back` or `npm run dev:front`.
 
 The frontend finds the backend through `NEXT_PUBLIC_API_URL` in `App/.env.local` (default `http://localhost:1337`).
 
@@ -61,7 +63,33 @@ Create the token in *Account settings → Personal access tokens*. The repositor
 5. If the images are private: **Registries → Add registry → Docker Hub** with a read token.
 
 The SQLite database and the uploaded media live in the `skills-db` and `skills-uploads` volumes, so they survive redeploys.
-Back them up before upgrades.
+
+### Backups
+
+Backups are automatic and live in the `skills-backups` volume, on the same server. They cover mistakes, bad deploys and a
+damaged database, but **not losing the server or its disk**: that needs a copy on a second server (pending).
+
+| Backup | When | What | Kept |
+|---|---|---|---|
+| `daily/<date>` | Every day at `BACKUP_HOUR_UTC` (6:00 UTC), and on the first start | Database and uploaded files | Last 14 |
+| `boot/<date>` | Every time the backend starts, so before each deploy applies its changes | Database | Last 10 |
+
+The `backup` container shows as *unhealthy* in Portainer if there was no successful backup in the last 26 hours; its logs say why.
+From its console in Portainer (**Containers → backup → Console**, command `/bin/sh`):
+
+```sh
+node scripts/backup.js list   # available backups
+node scripts/backup.js now    # full backup right now
+```
+
+To restore, everything saved after the backup is lost, except uploaded files:
+
+1. If the cause was a deploy, first set `IMAGE_TAG` to the previous `sha-<commit>` and update the stack: the same code would
+   apply the same change again. The image must be one that already includes `scripts/backup.js`.
+2. Stop the **backend** container in Portainer (leave **backup** running).
+3. In the console of **backup**: `node scripts/backup.js restore daily/<date>` (the current database is kept in
+   `/backups/before-restore-<date>`; delete it by hand when it is no longer needed).
+4. Start the **backend** container.
 
 ### Backend URL at runtime
 

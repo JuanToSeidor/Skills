@@ -20,7 +20,7 @@ ENV NODE_ENV=production \
     PORT=1337
 COPY --from=build --chown=node:node /opt/app ./
 # Carpetas de datos persistentes (montadas como volúmenes en docker-compose).
-RUN mkdir -p .tmp public/uploads && chown -R node:node .tmp public/uploads
+RUN mkdir -p .tmp public/uploads /backups && chown -R node:node .tmp public/uploads /backups
 USER node
 EXPOSE 1337
 CMD ["npm", "run", "start"]

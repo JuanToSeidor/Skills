@@ -7,6 +7,7 @@ import Coursecampus from "@/components/campus/course";
 import { useAuth } from "@/context/AuthContext";
 import { strapiApi } from "@/lib/api";
 import { fetchAllPages } from "@/lib/fetchAllPages";
+import { summarizeLessons, type LessonSummary } from "@/lib/lessonCount";
 import { hasRole, ROLES } from "@/lib/roles";
 import { mergeProgress, readCompletedLessons, readStudyTime, writeCompletedLessons, writeStudyTime } from "@/lib/progress";
 
@@ -33,6 +34,7 @@ export default function CursosPage() {
   const [courses, setCourses] = useState<CourseWithNumeric[]>([]);
   const [progressData, setProgressData] = useState<{ completedLessons: string[]; studyTime: Record<string, number> } | null>(null);
   const [lessonsMap, setLessonsMap] = useState<Record<string, string[]>>({});
+  const [lessonSummaries, setLessonSummaries] = useState<Record<string, LessonSummary>>({});
   const [isLoading, setIsLoading] = useState(true);
 
   // Sync progress and fetch lessons map from Strapi on mount/auth load
@@ -69,12 +71,13 @@ export default function CursosPage() {
         // 2. Fetch all lessons map for progress calculations
         // Every page: Strapi caps a page at 100 lessons, fewer than all courses together.
         const draftParam = isCourseAdmin ? "&status=draft" : "";
-        const lessonItems = await fetchAllPages<any>(`${baseUrl}/api/lecciones?populate=cursos&fields[0]=documentId${draftParam}`, {
+        const lessonItems = await fetchAllPages<any>(`${baseUrl}/api/lecciones?populate[0]=cursos&populate[1]=leccione&fields[0]=documentId&fields[1]=Titulo${draftParam}`, {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store"
         }).catch(() => null);
         if (lessonItems) {
           const map: Record<string, string[]> = {};
+          const byCourse: Record<string, any[]> = {};
 
           lessonItems.forEach((lesson: any) => {
             const courseDocId = lesson.cursos?.documentId;
@@ -83,9 +86,13 @@ export default function CursosPage() {
                 map[courseDocId] = [];
               }
               map[courseDocId].push(lesson.documentId);
+              (byCourse[courseDocId] ??= []).push(lesson);
             }
           });
           setLessonsMap(map);
+          setLessonSummaries(
+            Object.fromEntries(Object.entries(byCourse).map(([id, lessons]) => [id, summarizeLessons(lessons)]))
+          );
         }
 
         // 3. Fetch courses. The backend scopes them to the user's workspace
@@ -222,7 +229,7 @@ export default function CursosPage() {
             {startedCourses.map((course) => {
               const progressVal = getCourseProgress(course.id);
               return (
-                <Coursecampus key={course.id} course={course} progress={progressVal} lessonCount={lessonsMap[course.id]?.length} />
+                <Coursecampus key={course.id} course={course} progress={progressVal} lessonSummary={lessonSummaries[course.id]} />
               );
             })}
           </div>
@@ -269,7 +276,7 @@ export default function CursosPage() {
                   key={course.id} 
                   course={course} 
                   progress={progressVal}
-                  lessonCount={lessonsMap[course.id]?.length}
+                  lessonSummary={lessonSummaries[course.id]}
                   isAvailable={true}
                   isDraft={course.estado === "draft"}
                   onStartCourse={() => handleStartCourse(course.id)}

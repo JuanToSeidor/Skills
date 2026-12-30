@@ -1455,7 +1455,7 @@ export default function CoursePlayerPage({
                                 {nextLessonCountdown}
                               </div>
                             )}
-                            <span className="tracking-wide">Sigueinte leccion</span>
+                            <span className="tracking-wide">Siguiente lección</span>
                           </div>
                         </button>
                       </div>
@@ -1555,9 +1555,14 @@ export default function CoursePlayerPage({
                             <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                           </svg>
                         </button>
-                        <button onClick={toggleFullscreen} className="text-white hover:text-slate-200 p-1.5 rounded-full hover:bg-white/10 transition-colors">
-                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75v-4.5m0-4.5h-4.5m4.5 0L15 9m5.25 11.25v-4.5m0 4.5h-4.5m4.5 0-5.25-5.25" />
+                        <button
+                          onClick={toggleFullscreen}
+                          title="Pantalla completa"
+                          aria-label="Pantalla completa"
+                          className="text-white p-2 rounded-full bg-black/50 hover:bg-black/70 transition-colors"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-6 h-6" aria-hidden>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" />
                           </svg>
                         </button>
                       </div>

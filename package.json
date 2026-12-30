@@ -1,0 +1,11 @@
+{
+  "name": "skills",
+  "private": true,
+  "description": "Shortcuts to work on App (frontend) and backend-app (backend) together",
+  "scripts": {
+    "setup": "npm --prefix backend-app ci && npm --prefix App ci",
+    "dev": "node App/node_modules/concurrently/dist/bin/concurrently.js --kill-others --names back,front --prefix-colors magenta,cyan \"npm --prefix backend-app run develop\" \"npm --prefix App run dev\"",
+    "dev:back": "npm --prefix backend-app run develop",
+    "dev:front": "npm --prefix App run dev"
+  }
+}
