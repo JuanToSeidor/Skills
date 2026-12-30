@@ -10,3 +10,6 @@
 .DS_Store
 Thumbs.db
 claude mcp add --transport http skills h.md
+
+# Local notes with credentials: never commit
+/lock/

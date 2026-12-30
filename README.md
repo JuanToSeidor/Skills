@@ -10,13 +10,15 @@ Monorepo of the Skills training platform (SEIDOR Analytics).
 ## Local development
 
 ```bash
-# Backend: http://localhost:1337 (admin panel at /admin)
-cd backend-app && cp .env.example .env   # first time: fill in the secrets
-npm install && npm run develop
+# First time only: install both projects, then fill in the secrets of backend-app/.env
+npm run setup
+cp backend-app/.env.example backend-app/.env
 
-# Frontend: http://localhost:3000
-cd App && npm install && npm run dev
+# Backend (http://localhost:1337, admin panel at /admin) and frontend (http://localhost:3000)
+npm run dev
 ```
+
+`Ctrl+C` stops both. To run only one of them: `npm run dev:back` or `npm run dev:front`.
 
 The frontend finds the backend through `NEXT_PUBLIC_API_URL` in `App/.env.local` (default `http://localhost:1337`).
 
