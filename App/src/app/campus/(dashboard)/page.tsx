@@ -10,6 +10,7 @@ import { CourseCard } from "@/components/CourseCard";
 import Coursecampus from "@/components/campus/course";
 import { useAuth } from "@/context/AuthContext";
 import { strapiApi } from "@/lib/api";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 import { mergeProgress, readCompletedLessons, readStudyTime, writeCompletedLessons, writeStudyTime } from "@/lib/progress";
 
 export default function CampusDashboard() {
@@ -137,15 +138,14 @@ export default function CampusDashboard() {
     const fetchLessons = async () => {
       try {
         const baseUrl = backendUrl();
-        const res = await fetch(`${baseUrl}/api/lecciones?populate=cursos&pagination[limit]=1000`, {
+        // Every page: Strapi caps a page at 100 lessons, and a missing lesson falsifies the progress.
+        const lessonItems = await fetchAllPages<any>(`${baseUrl}/api/lecciones?populate=cursos&fields[0]=documentId`, {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store"
         });
-        if (!res.ok) return;
-        const json = await res.json();
         const map: Record<string, string[]> = {};
 
-        (json.data || []).forEach((lesson: any) => {
+        lessonItems.forEach((lesson: any) => {
           const courseDocId = lesson.cursos?.documentId;
           if (courseDocId) {
             if (!map[courseDocId]) {
